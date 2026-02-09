@@ -2,7 +2,10 @@
 
 import { CrudPageHeader } from "@/components/crud/CrudPageHeader";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
+import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Icons } from "@/components/ui/icons";
 import { requireTecnico } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -12,6 +15,9 @@ type SearchParams = Promise<{
   error?: string;
   message?: string;
   mes?: string;
+  turma?: string;
+  lab?: string;
+  q?: string;
 }>;
 
 interface AulasPageProps {
@@ -33,7 +39,7 @@ interface AulaView {
     disciplina?: { nome: string } | null;
     turma_professor?: Array<{ professor?: { nome: string } | null }>;
   } | null;
-  laboratorio: { nome_lab: string } | null;
+  laboratorio: { id_lab: number; nome_lab: string } | null;
 }
 
 function normalizeMonth(value: string | undefined) {
@@ -74,13 +80,25 @@ function formatDatePtBR(dateIso: string) {
   return `${day}/${month}/${year}`;
 }
 
+function buildMonthHref(
+  targetMonth: string,
+  params: { turma?: string; lab?: string; q?: string },
+) {
+  const query = new URLSearchParams();
+  query.set("mes", targetMonth);
+  if (params.q) query.set("q", params.q);
+  if (params.turma) query.set("turma", params.turma);
+  if (params.lab) query.set("lab", params.lab);
+  return `/dashboard/aulas?${query.toString()}`;
+}
+
 async function fetchAulas(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   startDate: string,
   endDate: string,
 ) {
   const selectWithColor =
-    "id_aula, data_aula, inicio_aula, fim_aula, cor_hex, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(nome_lab)";
+    "id_aula, data_aula, inicio_aula, fim_aula, cor_hex, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(id_lab,nome_lab)";
 
   const withColor = await supabase
     .from("aula")
@@ -108,7 +126,7 @@ async function fetchAulas(
   }
 
   const selectFallback =
-    "id_aula, data_aula, inicio_aula, fim_aula, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(nome_lab)";
+    "id_aula, data_aula, inicio_aula, fim_aula, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(id_lab,nome_lab)";
 
   const fallback = await supabase
     .from("aula")
@@ -147,6 +165,9 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
   const monthKey = normalizeMonth(params.mes);
   const monthWindow = getMonthWindow(monthKey);
   const supabase = await createSupabaseServerClient();
+  const selectedTurma = params.turma && /^\d+$/.test(params.turma) ? Number(params.turma) : null;
+  const selectedLab = params.lab && /^\d+$/.test(params.lab) ? Number(params.lab) : null;
+  const query = String(params.q ?? "").trim().toLowerCase();
 
   const [{ data: turmas }, { data: laboratorios }, aulasResponse] = await Promise.all([
     supabase
@@ -159,7 +180,28 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
     fetchAulas(supabase, monthWindow.startDate, monthWindow.endDate),
   ]);
 
-  const aulas = aulasResponse.aulas;
+  const aulas = (aulasResponse.aulas ?? []).filter((aula) => {
+    if (selectedTurma && aula.turma?.id_turma !== selectedTurma) {
+      return false;
+    }
+
+    if (selectedLab && aula.laboratorio?.id_lab !== selectedLab) {
+      return false;
+    }
+
+    if (!query) {
+      return true;
+    }
+
+    const disciplinaNome = aula.turma?.disciplina?.nome ?? "";
+    const professorNome = aula.turma?.turma_professor?.[0]?.professor?.nome ?? "";
+    const turmaCodigo = aula.turma?.codigo_turma ?? "";
+    const laboratorioNome = aula.laboratorio?.nome_lab ?? "";
+    const observacoes = aula.observacoes ?? "";
+
+    const haystack = `${turmaCodigo} ${disciplinaNome} ${professorNome} ${laboratorioNome} ${observacoes}`.toLowerCase();
+    return haystack.includes(query);
+  });
 
   const aulasByDate = new Map<string, AulaView[]>();
   aulas.forEach((aula) => {
@@ -171,6 +213,9 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
   const totalSlots =
     Math.ceil((monthWindow.firstWeekday + monthWindow.daysInMonth) / 7) * 7;
   const todayKey = new Date().toISOString().slice(0, 10);
+  const monthNavState = { turma: params.turma, lab: params.lab, q: params.q };
+  const prevHref = buildMonthHref(monthWindow.prevMonth, monthNavState);
+  const nextHref = buildMonthHref(monthWindow.nextMonth, monthNavState);
 
   const mergedMessage = [params.message, aulasResponse.warning].filter(Boolean).join(" ");
   const mergedError = params.error ?? aulasResponse.error ?? undefined;
@@ -182,6 +227,88 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
         description="Cadastre aulas e acompanhe a agenda mensal por cores."
       />
       <FeedbackBanner error={mergedError} message={mergedMessage || undefined} />
+
+      <Card className="p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Filtros</h2>
+            <p className="mt-1 text-sm text-[color:var(--color-muted)]">
+              Filtre por mês, turma, laboratório ou texto (disciplina/professor/observações).
+            </p>
+          </div>
+          <Link
+            href={`/dashboard/aulas?mes=${monthKey}`}
+            className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)]"
+          >
+            Limpar filtros
+          </Link>
+        </div>
+
+        <form method="GET" className="mt-4 grid gap-3 lg:grid-cols-[0.9fr_1fr_1fr_1fr_auto]">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+              Mês
+            </label>
+            <input
+              type="month"
+              name="mes"
+              defaultValue={monthKey}
+              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+              Buscar
+            </label>
+            <input
+              name="q"
+              defaultValue={params.q ?? ""}
+              placeholder="Turma, disciplina, professor, laboratório..."
+              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+              Turma
+            </label>
+            <select
+              name="turma"
+              defaultValue={params.turma ?? ""}
+              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+            >
+              <option value="">Todas</option>
+              {turmas?.map((turma) => (
+                <option key={turma.id_turma} value={turma.id_turma}>
+                  #{turma.id_turma} - {turma.codigo_turma} | {turma.disciplina?.nome ?? "Sem disciplina"}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+              Laboratório
+            </label>
+            <select
+              name="lab"
+              defaultValue={params.lab ?? ""}
+              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+            >
+              <option value="">Todos</option>
+              {laboratorios?.map((lab) => (
+                <option key={lab.id_lab} value={lab.id_lab}>
+                  {lab.nome_lab}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-end">
+            <Button type="submit" className="w-full lg:w-auto">
+              <Icons.filter aria-hidden="true" className="h-5 w-5" />
+              Aplicar
+            </Button>
+          </div>
+        </form>
+      </Card>
 
       <div className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
         <Card className="p-5 sm:p-6">
@@ -270,9 +397,10 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
               className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
               placeholder="Observações da aula (opcional)"
             />
-            <button className="h-11 w-full rounded-[var(--radius-lg)] bg-[color:var(--color-accent)] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(15,15,15,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(15,15,15,0.32)] active:translate-y-0">
+            <Button type="submit" className="w-full">
+              <Icons.plus aria-hidden="true" className="h-5 w-5" />
               Cadastrar aula
-            </button>
+            </Button>
           </form>
         </Card>
 
@@ -281,7 +409,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
             <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Agenda mensal</h2>
             <div className="flex items-center gap-2">
               <Link
-                href={`/dashboard/aulas?mes=${monthWindow.prevMonth}`}
+                href={prevHref}
                 className="rounded-full border border-[color:var(--color-border)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)]"
               >
                 Anterior
@@ -290,7 +418,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                 {monthWindow.monthLabel}
               </span>
               <Link
-                href={`/dashboard/aulas?mes=${monthWindow.nextMonth}`}
+                href={nextHref}
                 className="rounded-full border border-[color:var(--color-border)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)]"
               >
                 Próximo
@@ -298,7 +426,70 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
             </div>
           </div>
 
-          <div className="mt-4 overflow-x-auto">
+          <div className="mt-4 md:hidden">
+            {aulas.length > 0 ? (
+              <div className="space-y-3">
+                {Array.from(new Set(aulas.map((aula) => aula.data_aula)))
+                  .sort()
+                  .map((dateKey) => {
+                    const dayAulas = aulasByDate.get(dateKey) ?? [];
+                    const isToday = dateKey === todayKey;
+
+                    return (
+                      <div
+                        key={dateKey}
+                        className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-semibold text-[color:var(--color-fg)]">
+                            {formatDatePtBR(dateKey)}
+                          </p>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${
+                              isToday
+                                ? "border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)]"
+                                : "border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-muted)]"
+                            }`}
+                          >
+                            {dayAulas.length} aula(s)
+                          </span>
+                        </div>
+
+                        <div className="mt-3 space-y-2">
+                          {dayAulas.map((aula) => (
+                            <Link
+                              key={aula.id_aula}
+                              href={`/dashboard/aulas/${aula.id_aula}?mes=${monthKey}`}
+                              className="block rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-3 transition hover:bg-[color:var(--color-surface-muted)]"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="text-sm font-semibold text-[color:var(--color-fg)]">
+                                  {aula.inicio_aula.slice(0, 5)}-{aula.fim_aula.slice(0, 5)} |{" "}
+                                  {aula.turma?.codigo_turma ?? "Turma"}
+                                </p>
+                                <span
+                                  className="h-3 w-3 shrink-0 rounded-full border border-black/10"
+                                  style={{ backgroundColor: aula.cor_hex }}
+                                />
+                              </div>
+                              <p className="mt-1 text-xs text-[color:var(--color-muted)]">
+                                {aula.laboratorio?.nome_lab ?? "Laboratório"}
+                              </p>
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            ) : (
+              <p className="text-sm text-[color:var(--color-muted)]">
+                Nenhuma aula no mês filtrado.
+              </p>
+            )}
+          </div>
+
+          <div className="mt-4 hidden overflow-x-auto md:block">
             <div className="min-w-[760px]">
               <div className="grid grid-cols-7 gap-2">
                 {weekDays.map((day) => (
@@ -353,7 +544,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                           dayAulas.slice(0, 3).map((aula) => (
                             <Link
                               key={aula.id_aula}
-                              href={`/dashboard/aulas/${aula.id_aula}`}
+                              href={`/dashboard/aulas/${aula.id_aula}?mes=${monthKey}`}
                               className="block rounded-md border px-2 py-1 text-xs font-medium transition hover:opacity-85"
                               style={{
                                 borderColor: `${aula.cor_hex}66`,
@@ -383,7 +574,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
       </div>
 
       <Card className="p-5 sm:p-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
             Aulas do mês selecionado
           </h2>
@@ -391,71 +582,160 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
         </div>
 
         {aulas.length > 0 ? (
-          <div className="mt-4 overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
-                  <th className="px-2 py-2 font-medium">Data</th>
-                  <th className="px-2 py-2 font-medium">Turma</th>
-                  <th className="px-2 py-2 font-medium">Laboratório</th>
-                  <th className="px-2 py-2 font-medium">Cor</th>
-                  <th className="px-2 py-2 font-medium">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {aulas.map((aula) => {
-                  const disciplinaNome = aula.turma?.disciplina?.nome ?? "Sem disciplina";
-                  const professorNome = aula.turma?.turma_professor?.[0]?.professor?.nome ?? "Sem professor";
+          <>
+            <div className="mt-4 space-y-3 md:hidden">
+              {aulas.map((aula) => {
+                const disciplinaNome = aula.turma?.disciplina?.nome ?? "Sem disciplina";
+                const professorNome =
+                  aula.turma?.turma_professor?.[0]?.professor?.nome ?? "Sem professor";
 
-                  return (
-                    <tr
-                      key={aula.id_aula}
-                      className="border-b border-[color:var(--color-border)] last:border-b-0"
-                    >
-                      <td className="px-2 py-3 font-medium">
-                        {formatDatePtBR(aula.data_aula)} {aula.inicio_aula.slice(0, 5)}-
-                        {aula.fim_aula.slice(0, 5)}
-                      </td>
-                      <td className="px-2 py-3">
-                        #{aula.turma?.id_turma} - {aula.turma?.codigo_turma}
-                        <p className="text-xs text-[color:var(--color-muted)]">
-                          {disciplinaNome} | {professorNome}
+                return (
+                  <div
+                    key={aula.id_aula}
+                    className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-[color:var(--color-fg)]">
+                          {formatDatePtBR(aula.data_aula)} {aula.inicio_aula.slice(0, 5)}-
+                          {aula.fim_aula.slice(0, 5)}
                         </p>
-                      </td>
-                      <td className="px-2 py-3">{aula.laboratorio?.nome_lab ?? "-"}</td>
-                      <td className="px-2 py-3">
-                        <div className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-2 py-1">
-                          <span
-                            className="h-3 w-3 rounded-full border border-black/10"
-                            style={{ backgroundColor: aula.cor_hex }}
-                          />
-                          <span className="text-xs font-medium text-[color:var(--color-muted)]">
-                            {aula.cor_hex}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="px-2 py-3">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <Link
-                            href={`/dashboard/aulas/${aula.id_aula}`}
-                            className="rounded-full border border-[color:var(--color-border)] px-3 py-1 text-xs font-medium"
-                          >
-                            Editar
-                          </Link>
-                          <form action={deleteAula}>
-                            <input type="hidden" name="id_aula" value={aula.id_aula} />
-                            <button className="rounded-full border border-[color:var(--color-danger)]/40 px-3 py-1 text-xs font-medium text-[color:var(--color-danger)]">
-                              Excluir
-                            </button>
-                          </form>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        <p className="mt-1 text-xs text-[color:var(--color-muted)]">
+                          #{aula.turma?.id_turma} - {aula.turma?.codigo_turma} | {disciplinaNome} |{" "}
+                          {professorNome}
+                        </p>
+                        <p className="mt-1 text-xs text-[color:var(--color-muted)]">
+                          {aula.laboratorio?.nome_lab ?? "-"}
+                        </p>
+                      </div>
+                      <span
+                        className="h-4 w-4 shrink-0 rounded-full border border-black/10"
+                        style={{ backgroundColor: aula.cor_hex }}
+                        aria-label={`Cor ${aula.cor_hex}`}
+                        title={aula.cor_hex}
+                      />
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-2">
+                      <Link
+                        href={`/dashboard/aulas/${aula.id_aula}?mes=${monthKey}`}
+                        className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] px-3 py-1 text-xs font-medium"
+                      >
+                        <Icons.eye aria-hidden="true" className="h-4 w-4" />
+                        Consultar
+                      </Link>
+                      <Link
+                        href={`/dashboard/aulas/${aula.id_aula}/editar?mes=${monthKey}`}
+                        className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] px-3 py-1 text-xs font-medium"
+                      >
+                        <Icons.pencil aria-hidden="true" className="h-4 w-4" />
+                        Editar
+                      </Link>
+                      <ConfirmActionForm
+                        action={deleteAula}
+                        confirmTitle="Excluir aula?"
+                        confirmDescription="Confirme para remover o registro da aula."
+                        confirmLabel="Excluir"
+                        cancelLabel="Cancelar"
+                        tone="danger"
+                      >
+                        <input type="hidden" name="id_aula" value={aula.id_aula} />
+                        <input type="hidden" name="mes" value={monthKey} />
+                        <button className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-danger)]/40 px-3 py-1 text-xs font-medium text-[color:var(--color-danger)]">
+                          <Icons.trash aria-hidden="true" className="h-4 w-4" />
+                          Excluir
+                        </button>
+                      </ConfirmActionForm>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-4 hidden overflow-x-auto md:block">
+              <table className="min-w-full text-sm">
+                <thead>
+                  <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
+                    <th className="px-2 py-2 font-medium">Data</th>
+                    <th className="px-2 py-2 font-medium">Turma</th>
+                    <th className="px-2 py-2 font-medium">Laboratório</th>
+                    <th className="px-2 py-2 font-medium">Cor</th>
+                    <th className="px-2 py-2 font-medium">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {aulas.map((aula) => {
+                    const disciplinaNome = aula.turma?.disciplina?.nome ?? "Sem disciplina";
+                    const professorNome =
+                      aula.turma?.turma_professor?.[0]?.professor?.nome ?? "Sem professor";
+
+                    return (
+                      <tr
+                        key={aula.id_aula}
+                        className="border-b border-[color:var(--color-border)] last:border-b-0"
+                      >
+                        <td className="px-2 py-3 font-medium">
+                          {formatDatePtBR(aula.data_aula)} {aula.inicio_aula.slice(0, 5)}-
+                          {aula.fim_aula.slice(0, 5)}
+                        </td>
+                        <td className="px-2 py-3">
+                          #{aula.turma?.id_turma} - {aula.turma?.codigo_turma}
+                          <p className="text-xs text-[color:var(--color-muted)]">
+                            {disciplinaNome} | {professorNome}
+                          </p>
+                        </td>
+                        <td className="px-2 py-3">{aula.laboratorio?.nome_lab ?? "-"}</td>
+                        <td className="px-2 py-3">
+                          <div className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-2 py-1">
+                            <span
+                              className="h-3 w-3 rounded-full border border-black/10"
+                              style={{ backgroundColor: aula.cor_hex }}
+                            />
+                            <span className="text-xs font-medium text-[color:var(--color-muted)]">
+                              {aula.cor_hex}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="px-2 py-3">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Link
+                              href={`/dashboard/aulas/${aula.id_aula}?mes=${monthKey}`}
+                              className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] px-3 py-1 text-xs font-medium"
+                            >
+                              <Icons.eye aria-hidden="true" className="h-4 w-4" />
+                              Consultar
+                            </Link>
+                            <Link
+                              href={`/dashboard/aulas/${aula.id_aula}/editar?mes=${monthKey}`}
+                              className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] px-3 py-1 text-xs font-medium"
+                            >
+                              <Icons.pencil aria-hidden="true" className="h-4 w-4" />
+                              Editar
+                            </Link>
+                            <ConfirmActionForm
+                              action={deleteAula}
+                              confirmTitle="Excluir aula?"
+                              confirmDescription="Confirme para remover o registro da aula."
+                              confirmLabel="Excluir"
+                              cancelLabel="Cancelar"
+                              tone="danger"
+                            >
+                              <input type="hidden" name="id_aula" value={aula.id_aula} />
+                              <input type="hidden" name="mes" value={monthKey} />
+                              <button className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-danger)]/40 px-3 py-1 text-xs font-medium text-[color:var(--color-danger)]">
+                                <Icons.trash aria-hidden="true" className="h-4 w-4" />
+                                Excluir
+                              </button>
+                            </ConfirmActionForm>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         ) : (
           <p className="mt-4 text-sm text-[color:var(--color-muted)]">
             Nenhuma aula cadastrada para este mês.

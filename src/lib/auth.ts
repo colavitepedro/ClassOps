@@ -7,6 +7,7 @@ type TecnicoAuth = {
   nome_tec: string;
   auth_user_id: string;
   ativo: boolean;
+  is_admin: boolean;
 };
 
 export async function getCurrentUser() {
@@ -30,7 +31,7 @@ export async function getCurrentTecnico() {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("tecnico")
-    .select("id_tec, nome_tec, auth_user_id, ativo")
+    .select("id_tec, nome_tec, auth_user_id, ativo, is_admin")
     .eq("auth_user_id", user.id)
     .eq("ativo", true)
     .maybeSingle();
@@ -47,6 +48,16 @@ export async function requireTecnico() {
 
   if (!session) {
     redirect("/login?error=Conta%20sem%20perfil%20t%C3%A9cnico%20ativo");
+  }
+
+  return session;
+}
+
+export async function requireAdmin() {
+  const session = await requireTecnico();
+
+  if (!session.tecnico.is_admin) {
+    redirect("/dashboard?error=Acesso%20restrito%20ao%20administrador");
   }
 
   return session;

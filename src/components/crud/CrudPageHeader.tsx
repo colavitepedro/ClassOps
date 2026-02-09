@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
+import { Icons } from "@/components/ui/icons";
 
 interface CrudPageHeaderProps {
   title: string;
@@ -27,7 +28,10 @@ export function CrudPageHeader({
       </div>
       {createHref ? (
         <Link href={createHref}>
-          <Button size="md">{createLabel}</Button>
+          <Button size="md">
+            <Icons.plus aria-hidden="true" className="h-5 w-5" />
+            {createLabel}
+          </Button>
         </Link>
       ) : null}
     </div>

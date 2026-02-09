@@ -2,9 +2,12 @@
 import { notFound } from "next/navigation";
 
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
+import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
-import { requireTecnico } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -25,7 +28,7 @@ export default async function EditProfessorPage({
   params,
   searchParams,
 }: EditProfessorPageProps) {
-  await requireTecnico();
+  await requireAdmin();
   const resolvedParams = await params;
   const resolvedSearch = await searchParams;
   const idProf = parseRouteId(resolvedParams.id);
@@ -61,7 +64,14 @@ export default async function EditProfessorPage({
       <FeedbackBanner error={resolvedSearch.error} message={resolvedSearch.message} />
 
       <Card className="max-w-xl p-5 sm:p-6">
-        <form action={updateProfessor} className="space-y-3">
+        <ConfirmActionForm
+          action={updateProfessor}
+          confirmTitle="Salvar alterações do professor?"
+          confirmDescription="Confirme para atualizar nome, e-mail e telefones."
+          confirmLabel="Salvar"
+          cancelLabel="Cancelar"
+          className="space-y-3"
+        >
           <input type="hidden" name="id_prof" value={professor.id_prof} />
           <Input name="nome" defaultValue={professor.nome} required />
           <Input
@@ -76,10 +86,11 @@ export default async function EditProfessorPage({
             className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
             placeholder={"Telefones (opcional)\nUm por linha ou separados por vírgula"}
           />
-          <button className="h-11 w-full rounded-[var(--radius-lg)] bg-[color:var(--color-accent)] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(15,15,15,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(15,15,15,0.32)] active:translate-y-0">
+          <Button type="submit" className="w-full">
+            <Icons.check aria-hidden="true" className="h-5 w-5" />
             Salvar alterações
-          </button>
-        </form>
+          </Button>
+        </ConfirmActionForm>
       </Card>
     </div>
   );

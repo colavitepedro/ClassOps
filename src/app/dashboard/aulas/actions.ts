@@ -134,7 +134,7 @@ export async function updateAula(formData: FormData) {
   const inicioAula = asNonEmptyString(formData.get("inicio_aula"));
   const fimAula = asNonEmptyString(formData.get("fim_aula"));
   const observacoes = asOptionalString(formData.get("observacoes"));
-  const editPath = `${listPath}/${idAula}`;
+  const editPath = `${listPath}/${idAula}/editar`;
 
   if (!dataAula) {
     redirectWithFeedback(editPath, "error", "Informe a data da aula.");
@@ -204,17 +204,22 @@ export async function deleteAula(formData: FormData) {
     );
   }
 
+  const monthKeyRaw = asOptionalString(formData.get("mes"));
+  const monthKey =
+    monthKeyRaw && /^\d{4}-\d{2}$/.test(monthKeyRaw) ? monthKeyRaw : null;
+  const redirectPath = monthKey ? `${listPath}?mes=${monthKey}` : listPath;
+
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.from("aula").delete().eq("id_aula", idAula);
 
   if (error) {
     redirectWithFeedback(
-      listPath,
+      redirectPath,
       "error",
       "Não foi possível excluir. Verifique registros vinculados.",
     );
   }
 
   revalidate();
-  redirectWithFeedback(listPath, "message", "Aula excluída com sucesso.");
+  redirectWithFeedback(redirectPath, "message", "Aula excluída com sucesso.");
 }

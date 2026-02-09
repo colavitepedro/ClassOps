@@ -2,7 +2,9 @@
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { MetricCard } from "@/components/dashboard/MetricCard";
 import { CreateItemEstoqueForm } from "@/components/estoque/CreateItemEstoqueForm";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { requireTecnico } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -42,21 +44,22 @@ function movementTag(tipo: "E" | "S" | "A", direcao: string | null) {
     return {
       label: "Entrada",
       className:
-        "border-emerald-200 bg-emerald-50 text-emerald-700",
+        "border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] text-[color:var(--tone-success-fg)]",
     };
   }
 
   if (tipo === "S") {
     return {
       label: "Saída",
-      className: "border-rose-200 bg-rose-50 text-rose-700",
+      className:
+        "border-[color:var(--tone-danger-border)] bg-[color:var(--tone-danger-bg)] text-[color:var(--tone-danger-fg)]",
     };
   }
 
   return {
     label: `Ajuste ${direcao ?? ""}`.trim(),
     className:
-      "border-amber-200 bg-amber-50 text-amber-700",
+      "border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] text-[color:var(--tone-warning-fg)]",
   };
 }
 
@@ -64,25 +67,29 @@ function itemTypeTag(tipo: "A" | "B" | "C") {
   if (tipo === "A") {
     return {
       label: "Equipamento",
-      className: "border-sky-200 bg-sky-50 text-sky-700",
+      className:
+        "border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)]",
     };
   }
 
   if (tipo === "B") {
     return {
       label: "Reagente",
-      className: "border-amber-200 bg-amber-50 text-amber-700",
+      className:
+        "border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] text-[color:var(--tone-warning-fg)]",
     };
   }
 
   return {
     label: "Consumível",
-    className: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    className:
+      "border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] text-[color:var(--tone-success-fg)]",
   };
 }
 
 export default async function EstoquePage({ searchParams }: EstoquePageProps) {
-  await requireTecnico();
+  const session = await requireTecnico();
+  const isAdmin = session.tecnico.is_admin;
   const params = await searchParams;
   const supabase = await createSupabaseServerClient();
   const monthStart = monthStartIso();
@@ -154,13 +161,13 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
           </p>
         </div>
         <div className="grid gap-3 bg-[color:var(--color-surface-muted)] px-5 py-4 text-xs sm:grid-cols-3 sm:px-6">
-          <div className="rounded-[var(--radius-lg)] border border-sky-200 bg-white px-3 py-2 text-sky-700">
+          <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-2 text-[color:var(--tone-info-fg)]">
             Equipamento: cadastro patrimonial, sem movimentação de saldo.
           </div>
-          <div className="rounded-[var(--radius-lg)] border border-amber-200 bg-white px-3 py-2 text-amber-700">
+          <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-3 py-2 text-[color:var(--tone-warning-fg)]">
             Reagente: validade, risco e identificadores.
           </div>
-          <div className="rounded-[var(--radius-lg)] border border-emerald-200 bg-white px-3 py-2 text-emerald-700">
+          <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] px-3 py-2 text-[color:var(--tone-success-fg)]">
             Consumível: tipo e informação de descarte.
           </div>
         </div>
@@ -194,12 +201,30 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        <Card className="p-5 sm:p-6">
-          <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-            Cadastro de item
-          </h2>
-          <CreateItemEstoqueForm action={createItemEstoque} />
-        </Card>
+        {isAdmin ? (
+          <Card className="p-5 sm:p-6">
+            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+              Cadastro de item
+            </h2>
+            <CreateItemEstoqueForm action={createItemEstoque} />
+          </Card>
+        ) : (
+          <Card className="p-5 sm:p-6">
+            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+              Catálogo de itens
+            </h2>
+            <p className="mt-2 text-sm text-[color:var(--color-muted)]">
+              O cadastro de itens é gerenciado pelo administrador. Você pode registrar movimentações e consultar o saldo
+              dos seus laboratórios.
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button variant="secondary" type="button" className="w-full sm:w-auto" disabled>
+                <Icons.plus aria-hidden="true" className="h-5 w-5" />
+                Criar item (Admin)
+              </Button>
+            </div>
+          </Card>
+        )}
 
         <Card className="p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
@@ -207,17 +232,17 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
           </h2>
 
           <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
-            <div className="rounded-[var(--radius-lg)] border border-emerald-200 bg-emerald-50 px-3 py-2 text-emerald-700">
+            <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] px-3 py-2 text-[color:var(--tone-success-fg)]">
               Entrada: soma no saldo.
             </div>
-            <div className="rounded-[var(--radius-lg)] border border-rose-200 bg-rose-50 px-3 py-2 text-rose-700">
+            <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-danger-border)] bg-[color:var(--tone-danger-bg)] px-3 py-2 text-[color:var(--tone-danger-fg)]">
               Saída: reduz o saldo.
             </div>
-            <div className="rounded-[var(--radius-lg)] border border-amber-200 bg-amber-50 px-3 py-2 text-amber-700">
+            <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-3 py-2 text-[color:var(--tone-warning-fg)]">
               Ajuste: exige direção + ou -.
             </div>
           </div>
-          <div className="mt-2 rounded-[var(--radius-lg)] border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-700">
+          <div className="mt-2 rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-2 text-xs text-[color:var(--tone-info-fg)]">
             Equipamentos não entram em movimentações de saldo.
           </div>
 
@@ -308,9 +333,10 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
               placeholder="Observação (opcional)"
             />
 
-            <button className="h-11 w-full rounded-[var(--radius-lg)] bg-[color:var(--color-accent)] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(0,0,0,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(0,0,0,0.32)]">
+            <Button type="submit" className="w-full">
+              <Icons.check aria-hidden="true" className="h-5 w-5" />
               Registrar movimentação
-            </button>
+            </Button>
           </form>
         </Card>
       </div>

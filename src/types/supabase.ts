@@ -554,6 +554,7 @@ export type Database = {
           auth_user_id: string | null
           created_at: string
           id_tec: number
+          is_admin: boolean
           nome_tec: string
         }
         Insert: {
@@ -561,6 +562,7 @@ export type Database = {
           auth_user_id?: string | null
           created_at?: string
           id_tec?: number
+          is_admin?: boolean
           nome_tec: string
         }
         Update: {
@@ -568,6 +570,7 @@ export type Database = {
           auth_user_id?: string | null
           created_at?: string
           id_tec?: number
+          is_admin?: boolean
           nome_tec?: string
         }
         Relationships: []

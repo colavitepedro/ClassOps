@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireTecnico } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import {
   asOptionalString,
   asPositiveInt,
@@ -72,7 +72,7 @@ async function syncProfessorTurma(
 }
 
 export async function createTurma(formData: FormData) {
-  await requireTecnico();
+  await requireAdmin();
 
   let idCurso = 0;
   let idDisciplina = 0;
@@ -121,7 +121,7 @@ export async function createTurma(formData: FormData) {
 }
 
 export async function updateTurma(formData: FormData) {
-  await requireTecnico();
+  await requireAdmin();
 
   let idTurma = 0;
   let idCurso = 0;
@@ -172,7 +172,7 @@ export async function updateTurma(formData: FormData) {
 }
 
 export async function deleteTurma(formData: FormData) {
-  await requireTecnico();
+  await requireAdmin();
 
   let idTurma = 0;
   try {

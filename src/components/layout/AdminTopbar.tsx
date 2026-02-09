@@ -1,17 +1,31 @@
-﻿import type { User } from "@supabase/supabase-js";
+"use client";
+
+import type { User } from "@supabase/supabase-js";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { signOut } from "@/app/auth/actions";
 import { dashboardNavItems } from "@/components/layout/dashboard-nav";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Icons } from "@/components/ui/icons";
 
 interface AdminTopbarProps {
   user: User;
   tecnicoNome: string;
+  isAdmin: boolean;
 }
 
-export function AdminTopbar({ user, tecnicoNome }: AdminTopbarProps) {
+function resolveTitle(pathname: string) {
+  const match = dashboardNavItems.find(
+    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
+  );
+  return match?.label ?? "Painel";
+}
+
+export function AdminTopbar({ user, tecnicoNome, isAdmin }: AdminTopbarProps) {
+  const pathname = usePathname();
+  const title = resolveTitle(pathname);
+
   const today = new Date();
   const formatted = new Intl.DateTimeFormat("pt-BR", {
     weekday: "long",
@@ -21,42 +35,58 @@ export function AdminTopbar({ user, tecnicoNome }: AdminTopbarProps) {
   }).format(today);
 
   return (
-    <header className="sticky top-0 z-10 border-b border-[color:var(--color-border)] bg-[color:var(--color-surface)]/95 px-4 py-4 shadow-sm backdrop-blur sm:px-6 md:px-10">
+    <header className="sticky top-0 z-20 border-b border-[color:var(--color-border)] bg-[color:var(--color-surface)]/95 px-4 py-4 shadow-sm backdrop-blur sm:px-6 md:px-10">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="space-y-1">
-          <p className="text-sm text-[color:var(--color-muted)]">{formatted}</p>
-          <h1 className="text-lg font-semibold text-[color:var(--color-fg)]">Visão geral</h1>
+        <div className="flex items-start gap-3">
+          <div className="flex flex-col gap-2">
+            <label
+              htmlFor="dashboard-drawer"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-fg)] shadow-sm transition hover:border-[color:var(--color-fg)] lg:hidden"
+              title="Abrir menu"
+              aria-label="Abrir menu"
+            >
+              <Icons.menu aria-hidden="true" className="h-5 w-5" />
+            </label>
+
+            <label
+              htmlFor="dashboard-collapse"
+              className="hidden h-11 w-11 items-center justify-center rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-fg)] shadow-sm transition hover:border-[color:var(--color-fg)] lg:inline-flex"
+              title="Recolher/expandir sidebar"
+              aria-label="Recolher/expandir sidebar"
+            >
+              <Icons.sidebarCollapse aria-hidden="true" className="h-5 w-5" />
+            </label>
+          </div>
+
+          <div className="space-y-1">
+            <p className="text-sm text-[color:var(--color-muted)]">{formatted}</p>
+            <h1 className="text-lg font-semibold text-[color:var(--color-fg)]">{title}</h1>
+          </div>
         </div>
 
-        <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto">
-          <Input
-            placeholder="Buscar aulas, estoque ou disciplinas..."
-            className="w-full sm:min-w-[260px]"
-          />
-          <div className="flex items-center justify-between gap-3 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-2 text-xs uppercase tracking-[0.16em] text-[color:var(--color-muted)]">
-            <span className="truncate">{tecnicoNome}</span>
+        <div className="flex w-full flex-col gap-3 sm:flex-row lg:w-auto lg:items-center">
+          <Link
+            href="/dashboard/perfil"
+            className="flex items-center justify-between gap-3 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-2 text-xs uppercase tracking-[0.16em] text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)]"
+          >
+            <span className="flex min-w-0 items-center gap-2">
+              <Icons.user aria-hidden="true" className="h-4 w-4" />
+              <span className="truncate">{tecnicoNome}</span>
+            </span>
             <span className="h-2 w-2 rounded-full bg-[color:var(--color-success)]" />
-          </div>
+          </Link>
+
           <span className="hidden self-center text-sm text-[color:var(--color-muted)] lg:inline">
             {user.email}
+            {isAdmin ? " | Admin" : ""}
           </span>
+
           <form action={signOut}>
             <Button variant="secondary" type="submit" className="w-full sm:w-auto">
               Sair
             </Button>
           </form>
         </div>
-      </div>
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1 lg:hidden">
-        {dashboardNavItems.map((item) => (
-          <Link
-            key={item.href}
-            href={item.href}
-            className="whitespace-nowrap rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1.5 text-xs font-medium text-[color:var(--color-fg)]"
-          >
-            {item.label}
-          </Link>
-        ))}
       </div>
     </header>
   );

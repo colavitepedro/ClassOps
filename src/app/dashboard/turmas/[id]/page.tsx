@@ -2,8 +2,11 @@
 import { notFound } from "next/navigation";
 
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
+import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { requireTecnico } from "@/lib/auth";
+import { Icons } from "@/components/ui/icons";
+import { requireAdmin } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -24,7 +27,7 @@ export default async function EditTurmaPage({
   params,
   searchParams,
 }: EditTurmaPageProps) {
-  await requireTecnico();
+  await requireAdmin();
   const resolvedParams = await params;
   const resolvedSearch = await searchParams;
   const idTurma = parseRouteId(resolvedParams.id);
@@ -69,7 +72,14 @@ export default async function EditTurmaPage({
       <FeedbackBanner error={resolvedSearch.error} message={resolvedSearch.message} />
 
       <Card className="max-w-xl p-5 sm:p-6">
-        <form action={updateTurma} className="space-y-3">
+        <ConfirmActionForm
+          action={updateTurma}
+          confirmTitle="Salvar alterações da turma?"
+          confirmDescription="Confirme para atualizar os dados da turma."
+          confirmLabel="Salvar"
+          cancelLabel="Cancelar"
+          className="space-y-3"
+        >
           <input type="hidden" name="id_turma" value={turma.id_turma} />
           <select
             name="id_curso"
@@ -140,10 +150,11 @@ export default async function EditTurmaPage({
               placeholder="Turno"
             />
           </div>
-          <button className="h-11 w-full rounded-[var(--radius-lg)] bg-[color:var(--color-accent)] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(15,15,15,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(15,15,15,0.32)] active:translate-y-0">
+          <Button type="submit" className="w-full">
+            <Icons.check aria-hidden="true" className="h-5 w-5" />
             Salvar alterações
-          </button>
-        </form>
+          </Button>
+        </ConfirmActionForm>
       </Card>
     </div>
   );

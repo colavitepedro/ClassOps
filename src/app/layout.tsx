@@ -1,5 +1,6 @@
-﻿import type { Metadata } from "next";
+import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
+import { cookies } from "next/headers";
 
 import "./globals.css";
 
@@ -51,11 +52,24 @@ export const metadata: Metadata = {
   ],
 };
 
-export default function RootLayout({
+type AppTheme = "dark" | "light";
+
+async function resolveTheme(): Promise<AppTheme> {
+  const cookieStore = await cookies();
+  const value = cookieStore.get("classops_theme")?.value;
+  if (value === "light" || value === "dark") {
+    return value;
+  }
+  return "dark";
+}
+
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  const theme = await resolveTheme();
+
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" data-theme={theme} suppressHydrationWarning>
       <body className={`${plexSans.variable} ${plexMono.variable} antialiased`}>
         {children}
       </body>

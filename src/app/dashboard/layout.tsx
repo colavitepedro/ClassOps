@@ -9,7 +9,11 @@ export default async function DashboardLayout({
   const session = await requireTecnico();
 
   return (
-    <AdminShell user={session.user} tecnicoNome={session.tecnico.nome_tec}>
+    <AdminShell
+      user={session.user}
+      tecnicoNome={session.tecnico.nome_tec}
+      isAdmin={session.tecnico.is_admin}
+    >
       {children}
     </AdminShell>
   );

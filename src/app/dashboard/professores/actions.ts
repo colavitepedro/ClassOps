@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireTecnico } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import {
   asNonEmptyString,
   asPositiveInt,
@@ -91,7 +91,7 @@ async function syncPhones(
 }
 
 export async function createProfessor(formData: FormData) {
-  await requireTecnico();
+  await requireAdmin();
 
   const nome = asNonEmptyString(formData.get("nome"));
   let email: string | null = null;
@@ -133,7 +133,7 @@ export async function createProfessor(formData: FormData) {
 }
 
 export async function updateProfessor(formData: FormData) {
-  await requireTecnico();
+  await requireAdmin();
 
   let idProf = 0;
   try {
@@ -184,7 +184,7 @@ export async function updateProfessor(formData: FormData) {
 }
 
 export async function deleteProfessor(formData: FormData) {
-  await requireTecnico();
+  await requireAdmin();
 
   let idProf = 0;
   try {

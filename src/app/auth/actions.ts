@@ -53,6 +53,41 @@ function formatAuthError(message: string) {
   return message;
 }
 
+async function findUserIdByEmail(email: string) {
+  if (!env.SUPABASE_SERVICE_ROLE_KEY) {
+    return null;
+  }
+
+  const admin = createSupabaseAdminClient();
+  const normalized = email.trim().toLowerCase();
+
+  let page = 1;
+  const perPage = 200;
+
+  // Safety cap: avoids infinite loops if pagination metadata is missing.
+  for (let iter = 0; iter < 20; iter += 1) {
+    const { data, error } = await admin.auth.admin.listUsers({ page, perPage });
+    if (error) {
+      return null;
+    }
+
+    const match = (data.users ?? []).find(
+      (user) => (user.email ?? "").toLowerCase() === normalized,
+    );
+    if (match) {
+      return match.id;
+    }
+
+    if (!data.nextPage || data.nextPage === page) {
+      return null;
+    }
+
+    page = data.nextPage;
+  }
+
+  return null;
+}
+
 async function bootstrapTecnicoProfile({
   userId,
   email,
@@ -226,6 +261,95 @@ export async function signUp(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
+
+  // Prefer admin creation when available to avoid email confirmation flows.
+  // This keeps sign-up fast and removes the need for email verification.
+  if (env.SUPABASE_SERVICE_ROLE_KEY) {
+    const admin = createSupabaseAdminClient();
+    const { data: createdByAdmin, error: adminError } = await admin.auth.admin.createUser({
+      email,
+      password,
+      email_confirm: true,
+      user_metadata: {
+        nome_tec: nomeTec,
+        full_name: nomeTec,
+      },
+    });
+
+    if (adminError || !createdByAdmin.user) {
+      if (adminError && isAlreadyRegisteredError(adminError.message)) {
+        // If the user exists (even unconfirmed), try to sign in with the provided password.
+        // If email confirmation was previously enabled, we'll confirm the user via admin and try again.
+        const fallback = await supabase.auth.signInWithPassword({ email, password });
+        if (!fallback.error && fallback.data.user) {
+          const { data: tecnico } = await supabase
+            .from("tecnico")
+            .select("id_tec")
+            .eq("auth_user_id", fallback.data.user.id)
+            .eq("ativo", true)
+            .maybeSingle();
+
+          if (!tecnico) {
+            await bootstrapTecnicoProfile({
+              userId: fallback.data.user.id,
+              email: fallback.data.user.email ?? email,
+              nomeTec,
+            });
+          }
+
+          redirect("/dashboard");
+        }
+
+        const existingUserId = await findUserIdByEmail(email);
+        if (existingUserId) {
+          await admin.auth.admin.updateUserById(existingUserId, { email_confirm: true });
+
+          const retry = await supabase.auth.signInWithPassword({ email, password });
+          if (!retry.error && retry.data.user) {
+            const { data: tecnico } = await supabase
+              .from("tecnico")
+              .select("id_tec")
+              .eq("auth_user_id", retry.data.user.id)
+              .eq("ativo", true)
+              .maybeSingle();
+
+            if (!tecnico) {
+              await bootstrapTecnicoProfile({
+                userId: retry.data.user.id,
+                email: retry.data.user.email ?? email,
+                nomeTec,
+              });
+            }
+
+            redirect("/dashboard");
+          }
+        }
+
+        redirect(withMessage("/login", "message", "Conta já existente. Faça login para continuar."));
+      }
+
+      redirect(withMessage("/signup", "error", formatAuthError(adminError?.message ?? "Falha ao criar conta.")));
+    }
+
+    const bootstrapped = await bootstrapTecnicoProfile({
+      userId: createdByAdmin.user.id,
+      email: createdByAdmin.user.email ?? email,
+      nomeTec,
+    });
+
+    if (!bootstrapped) {
+      redirect(withMessage("/login", "error", "Conta criada, mas o perfil não foi configurado corretamente."));
+    }
+
+    const signInResult = await supabase.auth.signInWithPassword({ email, password });
+
+    if (signInResult.error || !signInResult.data.user) {
+      redirect(withMessage("/login", "message", "Conta criada com sucesso. Faça login para continuar."));
+    }
+
+    redirect("/dashboard");
+  }
+
   const appUrl = await getAppUrl();
   const emailRedirectTo = `${appUrl}/auth/callback?next=/dashboard`;
 
@@ -392,7 +516,7 @@ export async function signUp(formData: FormData) {
       withMessage(
         "/login",
         "message",
-        "Conta criada. Confirme o e-mail para concluir o primeiro acesso.",
+        "Conta criada com sucesso. Faça login para continuar.",
       ),
     );
   }

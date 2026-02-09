@@ -1,19 +1,64 @@
 ﻿@import "tailwindcss";
 
 :root {
-  --color-bg: #eceff3;
-  --color-surface: #ffffff;
-  --color-surface-muted: #f4f6f9;
-  --color-border: #d5dae2;
-  --color-fg: #050505;
-  --color-muted: #515a69;
-  --color-accent: #111111;
-  --color-success: #118b55;
-  --color-danger: #b42318;
+  color-scheme: dark;
+  --color-bg: #0a0b0f;
+  --color-surface: #12141b;
+  --color-surface-muted: #171a24;
+  --color-border: #262b3a;
+  --color-fg: #f4f6fb;
+  --color-muted: #a5afc3;
+  --color-accent: #2563eb;
+  --color-accent-hover: #1d4ed8;
+  --color-success: #3ddc97;
+  --color-danger: #ff5c5c;
+  --color-danger-hover: #e23c3c;
+  --tone-info-fg: #bae6fd;
+  --tone-info-bg: rgba(14, 165, 233, 0.12);
+  --tone-info-border: rgba(14, 165, 233, 0.35);
+  --tone-success-fg: #a7f3d0;
+  --tone-success-bg: rgba(16, 185, 129, 0.12);
+  --tone-success-border: rgba(16, 185, 129, 0.35);
+  --tone-warning-fg: #fde68a;
+  --tone-warning-bg: rgba(245, 158, 11, 0.12);
+  --tone-warning-border: rgba(245, 158, 11, 0.35);
+  --tone-danger-fg: #fecdd3;
+  --tone-danger-bg: rgba(244, 63, 94, 0.12);
+  --tone-danger-border: rgba(244, 63, 94, 0.35);
+  --tone-violet-fg: #ddd6fe;
+  --tone-violet-bg: rgba(139, 92, 246, 0.12);
+  --tone-violet-border: rgba(139, 92, 246, 0.35);
   --radius-xl: 20px;
   --radius-lg: 14px;
-  --shadow-soft: 0 14px 30px rgba(0, 0, 0, 0.08);
-  --shadow-card: 0 24px 52px rgba(0, 0, 0, 0.1);
+  --shadow-soft: 0 14px 30px rgba(0, 0, 0, 0.35);
+  --shadow-card: 0 24px 52px rgba(0, 0, 0, 0.55);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --color-bg: #f6f7fb;
+  --color-surface: #ffffff;
+  --color-surface-muted: #eef1f7;
+  --color-border: #d8ddea;
+  --color-fg: #0c1220;
+  --color-muted: #4b5568;
+  --shadow-soft: 0 12px 24px rgba(15, 23, 42, 0.08);
+  --shadow-card: 0 18px 36px rgba(15, 23, 42, 0.12);
+  --tone-info-fg: #075985;
+  --tone-info-bg: rgba(14, 165, 233, 0.12);
+  --tone-info-border: rgba(14, 165, 233, 0.25);
+  --tone-success-fg: #047857;
+  --tone-success-bg: rgba(16, 185, 129, 0.12);
+  --tone-success-border: rgba(16, 185, 129, 0.25);
+  --tone-warning-fg: #b45309;
+  --tone-warning-bg: rgba(245, 158, 11, 0.12);
+  --tone-warning-border: rgba(245, 158, 11, 0.25);
+  --tone-danger-fg: #be123c;
+  --tone-danger-bg: rgba(244, 63, 94, 0.12);
+  --tone-danger-border: rgba(244, 63, 94, 0.25);
+  --tone-violet-fg: #6d28d9;
+  --tone-violet-bg: rgba(139, 92, 246, 0.12);
+  --tone-violet-border: rgba(139, 92, 246, 0.25);
 }
 
 @theme inline {
@@ -24,8 +69,10 @@
   --color-border: var(--color-border);
   --color-muted: var(--color-muted);
   --color-accent: var(--color-accent);
+  --color-accent-hover: var(--color-accent-hover);
   --color-success: var(--color-success);
   --color-danger: var(--color-danger);
+  --color-danger-hover: var(--color-danger-hover);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
 }
@@ -37,9 +84,9 @@
 body {
   background-color: var(--color-bg);
   background-image:
-    radial-gradient(700px circle at 5% -20%, rgba(0, 0, 0, 0.14), transparent 46%),
-    radial-gradient(520px circle at 88% 0%, rgba(255, 255, 255, 0.9), transparent 40%),
-    linear-gradient(180deg, #f4f6f9 0%, #eceff3 58%, #e6eaf0 100%);
+    radial-gradient(900px circle at 5% -20%, rgba(255, 255, 255, 0.08), transparent 46%),
+    radial-gradient(700px circle at 92% 0%, rgba(255, 255, 255, 0.04), transparent 45%),
+    linear-gradient(180deg, #0b0c12 0%, #07070a 62%, #050507 100%);
   color: var(--color-fg);
   font-family: var(--font-sans), system-ui, sans-serif;
   min-height: 100vh;
@@ -47,8 +94,19 @@ body {
   text-rendering: optimizeLegibility;
 }
 
+html[data-theme="light"] body {
+  background-image:
+    radial-gradient(900px circle at 8% -10%, rgba(37, 99, 235, 0.10), transparent 45%),
+    radial-gradient(800px circle at 92% 10%, rgba(16, 185, 129, 0.08), transparent 46%),
+    linear-gradient(180deg, #ffffff 0%, #f6f7fb 60%, #f2f4fa 100%);
+}
+
 ::selection {
-  background: rgba(10, 10, 10, 0.22);
+  background: rgba(244, 246, 251, 0.22);
+}
+
+html[data-theme="light"] ::selection {
+  background: rgba(37, 99, 235, 0.18);
 }
 
 a {

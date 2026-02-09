@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireTecnico } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import {
   asNonEmptyString,
   asOptionalString,
@@ -20,7 +20,7 @@ function revalidate() {
 }
 
 export async function createDisciplina(formData: FormData) {
-  await requireTecnico();
+  await requireAdmin();
 
   const nome = asNonEmptyString(formData.get("nome"));
   const observacoes = asOptionalString(formData.get("observacoes"));
@@ -44,7 +44,7 @@ export async function createDisciplina(formData: FormData) {
 }
 
 export async function updateDisciplina(formData: FormData) {
-  await requireTecnico();
+  await requireAdmin();
 
   let idDisciplina = 0;
 
@@ -84,7 +84,7 @@ export async function updateDisciplina(formData: FormData) {
 }
 
 export async function deleteDisciplina(formData: FormData) {
-  await requireTecnico();
+  await requireAdmin();
 
   let idDisciplina = 0;
 

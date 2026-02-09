@@ -3,7 +3,10 @@ import Link from "next/link";
 import { CrudPageHeader } from "@/components/crud/CrudPageHeader";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { MetricCard } from "@/components/dashboard/MetricCard";
+import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { requireTecnico } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -79,31 +82,37 @@ function itemTypeTag(tipo: "A" | "B" | "C") {
   if (tipo === "A") {
     return {
       label: "Equipamento",
-      className: "border-sky-200 bg-sky-50 text-sky-700",
-      panelClass: "border-sky-200 bg-gradient-to-br from-sky-50 to-white",
+      className:
+        "border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)]",
+      panelClass:
+        "border-sky-500/35 bg-gradient-to-br from-sky-500/12 to-[color:var(--color-surface)]",
     };
   }
 
   if (tipo === "B") {
     return {
       label: "Reagente",
-      className: "border-amber-200 bg-amber-50 text-amber-700",
-      panelClass: "border-amber-200 bg-gradient-to-br from-amber-50 to-white",
+      className:
+        "border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] text-[color:var(--tone-warning-fg)]",
+      panelClass:
+        "border-amber-500/35 bg-gradient-to-br from-amber-500/12 to-[color:var(--color-surface)]",
     };
   }
 
   return {
     label: "Consumível",
-    className: "border-emerald-200 bg-emerald-50 text-emerald-700",
+    className:
+      "border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] text-[color:var(--tone-success-fg)]",
     panelClass:
-      "border-emerald-200 bg-gradient-to-br from-emerald-50 to-white",
+      "border-emerald-500/35 bg-gradient-to-br from-emerald-500/12 to-[color:var(--color-surface)]",
   };
 }
 
 export default async function EstoqueConsultaPage({
   searchParams,
 }: EstoqueConsultaPageProps) {
-  await requireTecnico();
+  const session = await requireTecnico();
+  const isAdmin = session.tecnico.is_admin;
   const params = await searchParams;
   const supabase = await createSupabaseServerClient();
 
@@ -267,14 +276,15 @@ export default async function EstoqueConsultaPage({
                 name="saldo"
                 value="1"
                 defaultChecked={somenteComSaldo}
-                className="accent-black"
+                className="accent-[color:var(--color-accent)]"
               />
               Apenas com saldo
             </label>
 
-            <button className="h-11 rounded-[var(--radius-lg)] bg-[color:var(--color-accent)] px-4 text-sm font-semibold text-white shadow-[0_10px_24px_rgba(0,0,0,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(0,0,0,0.32)]">
+            <Button type="submit" className="w-full sm:w-auto">
+              <Icons.filter aria-hidden="true" className="h-5 w-5" />
               Aplicar filtros
-            </button>
+            </Button>
           </form>
           <div className="mt-3">
             <Link
@@ -346,7 +356,7 @@ export default async function EstoqueConsultaPage({
                         >
                           {tipo.label}
                         </span>
-                        <span className="inline-flex rounded-full border border-[color:var(--color-border)] bg-white px-2 py-0.5 text-xs text-[color:var(--color-muted)]">
+                        <span className="inline-flex rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-2 py-0.5 text-xs text-[color:var(--color-muted)]">
                           {labNome}
                         </span>
                       </div>
@@ -355,20 +365,20 @@ export default async function EstoqueConsultaPage({
                       </p>
                     </div>
 
-                    <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-white px-3 py-2 text-right">
+                    <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-2 text-right">
                       <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-muted)]">
                         Saldo
                       </p>
                       {isEquipamento ? (
-                        <p className="text-xs font-semibold text-sky-700">
+                        <p className="text-xs font-semibold text-[color:var(--tone-info-fg)]">
                           Não movimentável
                         </p>
                       ) : (
                         <p
                           className={
                             quantidade > 0
-                              ? "text-sm font-semibold text-emerald-700"
-                              : "text-sm font-semibold text-rose-700"
+                              ? "text-sm font-semibold text-[color:var(--tone-success-fg)]"
+                              : "text-sm font-semibold text-[color:var(--tone-danger-fg)]"
                           }
                         >
                           {formatNumber(quantidade)}
@@ -378,36 +388,42 @@ export default async function EstoqueConsultaPage({
                   </div>
 
                   <div className="mt-3 grid gap-2 lg:grid-cols-[1fr_1fr_auto]">
-                    <details className="group">
-                      <summary className="cursor-pointer rounded-full border border-[color:var(--color-border)] bg-white px-3 py-1 text-xs font-medium text-[color:var(--color-fg)]">
-                        Editar rápido
-                      </summary>
-                      <form
-                        action={updateItemEstoqueQuick}
-                        className="mt-2 space-y-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-white p-3"
-                      >
-                        <input type="hidden" name="id_item" value={row.id_item} />
-                        <input type="hidden" name="return_to" value={returnTo} />
-                        <Input name="nome_item" defaultValue={itemNome} required />
-                        <Input name="unidade_medida" defaultValue={itemUnidade} required />
-                        <button className="h-9 w-full rounded-[var(--radius-lg)] bg-[color:var(--color-accent)] text-xs font-semibold text-white">
-                          Salvar item
-                        </button>
-                      </form>
-                    </details>
+                    {isAdmin ? (
+                      <details className="group">
+                        <summary className="cursor-pointer rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1 text-xs font-medium text-[color:var(--color-fg)]">
+                          Editar rápido
+                        </summary>
+                        <form
+                          action={updateItemEstoqueQuick}
+                          className="mt-2 space-y-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-3"
+                        >
+                          <input type="hidden" name="id_item" value={row.id_item} />
+                          <input type="hidden" name="return_to" value={returnTo} />
+                          <Input name="nome_item" defaultValue={itemNome} required />
+                          <Input name="unidade_medida" defaultValue={itemUnidade} required />
+                          <Button type="submit" size="sm" className="w-full">
+                            Salvar item
+                          </Button>
+                        </form>
+                      </details>
+                    ) : (
+                      <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3 text-xs text-[color:var(--color-muted)]">
+                        Edição do catálogo: apenas administrador.
+                      </div>
+                    )}
 
                     {isEquipamento ? (
-                      <div className="rounded-[var(--radius-lg)] border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-700">
+                      <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-2 text-xs text-[color:var(--tone-info-fg)]">
                         Equipamentos têm controle patrimonial e não permitem ajuste de saldo.
                       </div>
                     ) : (
                       <details className="group">
-                        <summary className="cursor-pointer rounded-full border border-[color:var(--color-border)] bg-white px-3 py-1 text-xs font-medium text-[color:var(--color-fg)]">
+                        <summary className="cursor-pointer rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1 text-xs font-medium text-[color:var(--color-fg)]">
                           Ajustar saldo
                         </summary>
                         <form
                           action={quickAdjustStock}
-                          className="mt-2 space-y-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-white p-3"
+                          className="mt-2 space-y-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-3"
                         >
                           <input type="hidden" name="id_item" value={row.id_item} />
                           <input type="hidden" name="id_lab" value={idLabRow} />
@@ -437,20 +453,29 @@ export default async function EstoqueConsultaPage({
                             placeholder="Observação do ajuste"
                             className="h-9 text-xs"
                           />
-                          <button className="h-9 w-full rounded-[var(--radius-lg)] bg-[color:var(--color-accent)] text-xs font-semibold text-white">
+                          <Button type="submit" size="sm" className="w-full">
                             Confirmar ajuste
-                          </button>
+                          </Button>
                         </form>
                       </details>
                     )}
 
-                    <form action={deleteItemEstoqueQuick}>
-                      <input type="hidden" name="id_item" value={row.id_item} />
-                      <input type="hidden" name="return_to" value={returnTo} />
-                      <button className="rounded-full border border-[color:var(--color-danger)]/40 bg-white px-3 py-1 text-xs font-medium text-[color:var(--color-danger)]">
-                        Excluir item
-                      </button>
-                    </form>
+                    {isAdmin ? (
+                      <ConfirmActionForm
+                        action={deleteItemEstoqueQuick}
+                        confirmTitle="Excluir item do catálogo?"
+                        confirmDescription="Confirme para excluir o item. A exclusão pode falhar se houver estoque/movimentações vinculadas."
+                        confirmLabel="Excluir"
+                        cancelLabel="Cancelar"
+                        tone="danger"
+                      >
+                        <input type="hidden" name="id_item" value={row.id_item} />
+                        <input type="hidden" name="return_to" value={returnTo} />
+                        <button className="rounded-full border border-[color:var(--color-danger)]/40 bg-[color:var(--color-surface)] px-3 py-1 text-xs font-medium text-[color:var(--color-danger)]">
+                          Excluir item
+                        </button>
+                      </ConfirmActionForm>
+                    ) : null}
                   </div>
                 </article>
               );

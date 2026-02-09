@@ -2,7 +2,7 @@ import * as React from "react";
 
 import { cn } from "@/lib/utils";
 
-type ButtonVariant = "primary" | "secondary" | "ghost";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
 type ButtonSize = "sm" | "md" | "lg";
 
 const baseStyles =
@@ -10,15 +10,17 @@ const baseStyles =
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    "border-transparent bg-[color:var(--color-accent)] text-white shadow-[0_10px_24px_rgba(0,0,0,0.3)] hover:bg-[#000000] hover:-translate-y-0.5 hover:shadow-[0_16px_30px_rgba(0,0,0,0.35)] active:translate-y-0",
+    "border-transparent bg-[color:var(--color-accent)] text-white shadow-[0_10px_24px_rgba(0,0,0,0.3)] hover:bg-[color:var(--color-accent-hover)] hover:-translate-y-0.5 hover:shadow-[0_16px_30px_rgba(0,0,0,0.35)] active:translate-y-0",
   secondary:
     "border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-fg)] shadow-sm hover:border-[color:var(--color-fg)] hover:-translate-y-0.5",
   ghost:
     "border-transparent bg-transparent text-[color:var(--color-fg)] hover:bg-[color:var(--color-surface-muted)] hover:text-[color:var(--color-accent)]",
+  danger:
+    "border-transparent bg-[color:var(--color-danger)] text-white shadow-[0_10px_24px_rgba(0,0,0,0.25)] hover:bg-[color:var(--color-danger-hover)] hover:-translate-y-0.5 active:translate-y-0",
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: "h-9 px-4 text-xs uppercase tracking-[0.18em]",
+  sm: "h-9 px-4 text-xs",
   md: "h-11 px-5 text-sm",
   lg: "h-12 px-6 text-base",
 };

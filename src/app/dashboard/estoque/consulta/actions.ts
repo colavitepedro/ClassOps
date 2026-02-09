@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireTecnico } from "@/lib/auth";
+import { requireAdmin, requireTecnico } from "@/lib/auth";
 import {
   asNonEmptyString,
   asOptionalString,
@@ -60,7 +60,7 @@ async function ensureItemAllowsStockMovement(
 }
 
 export async function updateItemEstoqueQuick(formData: FormData) {
-  await requireTecnico();
+  await requireAdmin();
   const returnTo = resolveReturnTo(formData);
 
   let idItem = 0;
@@ -103,7 +103,7 @@ export async function updateItemEstoqueQuick(formData: FormData) {
 }
 
 export async function deleteItemEstoqueQuick(formData: FormData) {
-  await requireTecnico();
+  await requireAdmin();
   const returnTo = resolveReturnTo(formData);
 
   let idItem = 0;

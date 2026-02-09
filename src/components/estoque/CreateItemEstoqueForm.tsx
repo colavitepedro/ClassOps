@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -19,24 +20,24 @@ const itemTypeCards: Array<{
     label: "Equipamento",
     subtitle: "Patrimônio, modelo e fabricante",
     panelClass:
-      "border-sky-200 bg-gradient-to-br from-sky-50 to-white text-sky-900",
-    selectedClass: "ring-2 ring-sky-400 border-sky-400",
+      "border-sky-500/35 bg-gradient-to-br from-sky-500/12 to-[color:var(--color-surface)] text-[color:var(--color-fg)]",
+    selectedClass: "ring-2 ring-sky-400/40 border-sky-400/80",
   },
   {
     id: "B",
     label: "Reagente",
     subtitle: "Validade, risco e identificadores",
     panelClass:
-      "border-amber-200 bg-gradient-to-br from-amber-50 to-white text-amber-900",
-    selectedClass: "ring-2 ring-amber-400 border-amber-400",
+      "border-amber-500/35 bg-gradient-to-br from-amber-500/12 to-[color:var(--color-surface)] text-[color:var(--color-fg)]",
+    selectedClass: "ring-2 ring-amber-400/40 border-amber-400/80",
   },
   {
     id: "C",
     label: "Consumível",
     subtitle: "Uso recorrente e descarte",
     panelClass:
-      "border-emerald-200 bg-gradient-to-br from-emerald-50 to-white text-emerald-900",
-    selectedClass: "ring-2 ring-emerald-400 border-emerald-400",
+      "border-emerald-500/35 bg-gradient-to-br from-emerald-500/12 to-[color:var(--color-surface)] text-[color:var(--color-fg)]",
+    selectedClass: "ring-2 ring-emerald-400/40 border-emerald-400/80",
   },
 ];
 
@@ -104,8 +105,8 @@ export function CreateItemEstoqueForm({ action }: CreateItemEstoqueFormProps) {
       </div>
 
       {itemType === "A" ? (
-        <div className="rounded-[var(--radius-lg)] border border-sky-200 bg-sky-50/70 p-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">
+        <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] p-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--tone-info-fg)]">
             3) Campos de equipamento
           </p>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -123,8 +124,8 @@ export function CreateItemEstoqueForm({ action }: CreateItemEstoqueFormProps) {
       ) : null}
 
       {itemType === "B" ? (
-        <div className="rounded-[var(--radius-lg)] border border-amber-200 bg-amber-50/80 p-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700">
+        <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] p-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--tone-warning-fg)]">
             3) Campos de reagente
           </p>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -143,8 +144,8 @@ export function CreateItemEstoqueForm({ action }: CreateItemEstoqueFormProps) {
       ) : null}
 
       {itemType === "C" ? (
-        <div className="rounded-[var(--radius-lg)] border border-emerald-200 bg-emerald-50/80 p-3">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
+        <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] p-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--tone-success-fg)]">
             3) Campos de consumível
           </p>
           <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -154,7 +155,7 @@ export function CreateItemEstoqueForm({ action }: CreateItemEstoqueFormProps) {
                 type="checkbox"
                 name="descartavel"
                 defaultChecked
-                className="accent-black"
+                className="accent-[color:var(--color-accent)]"
               />
               Descartável
             </label>
@@ -162,9 +163,9 @@ export function CreateItemEstoqueForm({ action }: CreateItemEstoqueFormProps) {
         </div>
       ) : null}
 
-      <button className="h-11 w-full rounded-[var(--radius-lg)] bg-[color:var(--color-accent)] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(0,0,0,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(0,0,0,0.32)]">
+      <Button type="submit" className="w-full">
         Criar item
-      </button>
+      </Button>
     </form>
   );
 }

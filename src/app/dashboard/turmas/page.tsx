@@ -2,8 +2,11 @@
 
 import { CrudPageHeader } from "@/components/crud/CrudPageHeader";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
+import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { requireTecnico } from "@/lib/auth";
+import { Icons } from "@/components/ui/icons";
+import { requireAdmin } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { createTurma, deleteTurma } from "./actions";
@@ -11,6 +14,7 @@ import { createTurma, deleteTurma } from "./actions";
 type SearchParams = Promise<{
   error?: string;
   message?: string;
+  q?: string;
 }>;
 
 interface TurmasPageProps {
@@ -18,9 +22,10 @@ interface TurmasPageProps {
 }
 
 export default async function TurmasPage({ searchParams }: TurmasPageProps) {
-  await requireTecnico();
+  await requireAdmin();
   const params = await searchParams;
   const supabase = await createSupabaseServerClient();
+  const query = String(params.q ?? "").trim().toLowerCase();
 
   const [{ data: turmas }, { data: cursos }, { data: disciplinas }, { data: professores }] =
     await Promise.all([
@@ -34,6 +39,16 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
       supabase.from("disciplina").select("id_disciplina, nome").order("nome"),
       supabase.from("professor").select("id_prof, nome").order("nome"),
     ]);
+
+  const filteredTurmas = (turmas ?? []).filter((turma) => {
+    if (!query) {
+      return true;
+    }
+
+    const professor = turma.turma_professor?.[0]?.professor?.nome ?? "";
+    const haystack = `${turma.codigo_turma ?? ""} ${turma.ano ?? ""} ${turma.semestre_letivo ?? ""} ${turma.turno ?? ""} ${turma.curso?.nome ?? ""} ${turma.disciplina?.nome ?? ""} ${professor}`.toLowerCase();
+    return haystack.includes(query);
+  });
 
   return (
     <div className="space-y-6">
@@ -120,9 +135,10 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
                 placeholder="Turno"
               />
             </div>
-            <button className="h-11 w-full rounded-[var(--radius-lg)] bg-[color:var(--color-accent)] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(15,15,15,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(15,15,15,0.32)] active:translate-y-0">
+            <Button type="submit" className="w-full">
+              <Icons.plus aria-hidden="true" className="h-5 w-5" />
               Cadastrar turma
-            </button>
+            </Button>
           </form>
         </Card>
 
@@ -132,63 +148,136 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
               Turmas cadastradas
             </h2>
             <span className="text-sm text-[color:var(--color-muted)]">
-              {turmas?.length ?? 0} registros
+              {filteredTurmas.length} registros
             </span>
           </div>
 
-          {turmas && turmas.length > 0 ? (
-            <div className="mt-4 overflow-x-auto">
-              <table className="min-w-full text-sm">
-                <thead>
-                  <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
-                    <th className="px-2 py-2 font-medium">Turma</th>
-                    <th className="px-2 py-2 font-medium">Curso</th>
-                    <th className="px-2 py-2 font-medium">Disciplina</th>
-                    <th className="px-2 py-2 font-medium">Professor</th>
-                    <th className="px-2 py-2 font-medium">Ações</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {turmas.map((turma) => {
-                    const professor = turma.turma_professor?.[0]?.professor?.nome ?? "-";
-                    return (
-                      <tr
-                        key={turma.id_turma}
-                        className="border-b border-[color:var(--color-border)] last:border-b-0"
-                      >
-                        <td className="px-2 py-3 font-medium">
-                          #{turma.id_turma} - {turma.codigo_turma} ({turma.ano}/
-                          {turma.semestre_letivo})
-                        </td>
-                        <td className="px-2 py-3">{turma.curso?.nome ?? "-"}</td>
-                        <td className="px-2 py-3">{turma.disciplina?.nome ?? "-"}</td>
-                        <td className="px-2 py-3">{professor}</td>
-                        <td className="px-2 py-3">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Link
-                              href={`/dashboard/turmas/${turma.id_turma}`}
-                              className="rounded-full border border-[color:var(--color-border)] px-3 py-1 text-xs font-medium"
-                            >
-                              Editar
-                            </Link>
-                            <form action={deleteTurma}>
-                              <input
-                                type="hidden"
-                                name="id_turma"
-                                value={turma.id_turma}
-                              />
-                              <button className="rounded-full border border-[color:var(--color-danger)]/40 px-3 py-1 text-xs font-medium text-[color:var(--color-danger)]">
-                                Excluir
-                              </button>
-                            </form>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+          <form method="GET" className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <input
+              name="q"
+              defaultValue={params.q ?? ""}
+              placeholder="Filtrar por turma, curso, disciplina, professor..."
+              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm sm:min-w-[320px]"
+            />
+            <Button type="submit" className="w-full sm:w-auto">
+              <Icons.filter aria-hidden="true" className="h-5 w-5" />
+              Filtrar
+            </Button>
+            <Link href="/dashboard/turmas" className="text-sm text-[color:var(--color-muted)] hover:underline">
+              Limpar
+            </Link>
+          </form>
+
+          {filteredTurmas.length > 0 ? (
+            <>
+              <div className="mt-4 space-y-3 md:hidden">
+                {filteredTurmas.map((turma) => {
+                  const professor = turma.turma_professor?.[0]?.professor?.nome ?? "-";
+
+                  return (
+                    <article
+                      key={turma.id_turma}
+                      className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4"
+                    >
+                      <p className="text-sm font-semibold text-[color:var(--color-fg)]">
+                        #{turma.id_turma} - {turma.codigo_turma} ({turma.ano}/{turma.semestre_letivo})
+                      </p>
+                      <p className="mt-1 text-xs text-[color:var(--color-muted)]">
+                        Curso: {turma.curso?.nome ?? "-"}
+                      </p>
+                      <p className="mt-1 text-xs text-[color:var(--color-muted)]">
+                        Disciplina: {turma.disciplina?.nome ?? "-"}
+                      </p>
+                      <p className="mt-1 text-xs text-[color:var(--color-muted)]">
+                        Professor: {professor}
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <Link
+                          href={`/dashboard/turmas/${turma.id_turma}`}
+                          className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-fg)]"
+                        >
+                          <Icons.pencil aria-hidden="true" className="h-4 w-4" />
+                          Editar
+                        </Link>
+                        <ConfirmActionForm
+                          action={deleteTurma}
+                          confirmTitle="Excluir turma?"
+                          confirmDescription="Confirme para excluir a turma. A exclusão pode falhar se houver aulas vinculadas."
+                          confirmLabel="Excluir"
+                          cancelLabel="Cancelar"
+                          tone="danger"
+                        >
+                          <input type="hidden" name="id_turma" value={turma.id_turma} />
+                          <button className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-danger)]/40 bg-[color:var(--color-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-danger)]">
+                            <Icons.trash aria-hidden="true" className="h-4 w-4" />
+                            Excluir
+                          </button>
+                        </ConfirmActionForm>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+
+              <div className="mt-4 hidden overflow-x-auto md:block">
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
+                      <th className="px-2 py-2 font-medium">Turma</th>
+                      <th className="px-2 py-2 font-medium">Curso</th>
+                      <th className="px-2 py-2 font-medium">Disciplina</th>
+                      <th className="px-2 py-2 font-medium">Professor</th>
+                      <th className="px-2 py-2 font-medium">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredTurmas.map((turma) => {
+                      const professor = turma.turma_professor?.[0]?.professor?.nome ?? "-";
+                      return (
+                        <tr
+                          key={turma.id_turma}
+                          className="border-b border-[color:var(--color-border)] last:border-b-0"
+                        >
+                          <td className="px-2 py-3 font-medium">
+                            #{turma.id_turma} - {turma.codigo_turma} ({turma.ano}/
+                            {turma.semestre_letivo})
+                          </td>
+                          <td className="px-2 py-3">{turma.curso?.nome ?? "-"}</td>
+                          <td className="px-2 py-3">{turma.disciplina?.nome ?? "-"}</td>
+                          <td className="px-2 py-3">{professor}</td>
+                          <td className="px-2 py-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Link
+                                href={`/dashboard/turmas/${turma.id_turma}`}
+                                className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] px-3 py-1 text-xs font-medium"
+                              >
+                                <Icons.pencil aria-hidden="true" className="h-4 w-4" />
+                                Editar
+                              </Link>
+                              <ConfirmActionForm
+                                action={deleteTurma}
+                                confirmTitle="Excluir turma?"
+                                confirmDescription="Confirme para excluir a turma. A exclusão pode falhar se houver aulas vinculadas."
+                                confirmLabel="Excluir"
+                                cancelLabel="Cancelar"
+                                tone="danger"
+                              >
+                                <input type="hidden" name="id_turma" value={turma.id_turma} />
+                                <button className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-danger)]/40 px-3 py-1 text-xs font-medium text-[color:var(--color-danger)]">
+                                  <Icons.trash aria-hidden="true" className="h-4 w-4" />
+                                  Excluir
+                                </button>
+                              </ConfirmActionForm>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </>
           ) : (
             <p className="mt-4 text-sm text-[color:var(--color-muted)]">
               Nenhuma turma cadastrada.

@@ -10,21 +10,21 @@ const highlights = [
     description:
       "Visualize aulas por dia e identifique rapidamente cada turma.",
     tone:
-      "border-sky-200 bg-gradient-to-br from-sky-50 to-white text-sky-900",
+      "border-sky-500/35 bg-gradient-to-br from-sky-500/12 to-[color:var(--color-surface)] text-[color:var(--color-fg)]",
   },
   {
     title: "Cadastro acadêmico integrado",
     description:
       "Cursos, disciplinas, turmas e professores no mesmo fluxo de operação.",
     tone:
-      "border-violet-200 bg-gradient-to-br from-violet-50 to-white text-violet-900",
+      "border-violet-500/35 bg-gradient-to-br from-violet-500/12 to-[color:var(--color-surface)] text-[color:var(--color-fg)]",
   },
   {
     title: "Estoque com rastreio",
     description:
       "Entradas, saídas e ajustes com saldo por laboratório em tempo real.",
     tone:
-      "border-emerald-200 bg-gradient-to-br from-emerald-50 to-white text-emerald-900",
+      "border-emerald-500/35 bg-gradient-to-br from-emerald-500/12 to-[color:var(--color-surface)] text-[color:var(--color-fg)]",
   },
 ];
 
@@ -75,10 +75,7 @@ export default function HomePage() {
 
             <div className="mt-6 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
               <Link href="/login" className="w-full sm:w-auto">
-                <Button
-                  size="lg"
-                  className="w-full bg-white text-black hover:bg-slate-100 sm:w-auto"
-                >
+                <Button size="lg" className="w-full sm:w-auto">
                   Entrar
                 </Button>
               </Link>

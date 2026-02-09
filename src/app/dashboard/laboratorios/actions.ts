@@ -29,21 +29,26 @@ function parseOptionalTecnicoId(raw: FormDataEntryValue | null) {
 }
 
 export async function createLaboratorio(formData: FormData) {
-  await requireTecnico();
+  const session = await requireTecnico();
+  const isAdmin = session.tecnico.is_admin;
 
   const nomeLab = asNonEmptyString(formData.get("nome_lab"));
   const localLab = asOptionalString(formData.get("local_lab"));
   const ramalLab = asOptionalString(formData.get("ramal_lab"));
   let idTecResponsavel: number | null = null;
 
-  try {
-    idTecResponsavel = parseOptionalTecnicoId(formData.get("id_tec_responsavel"));
-  } catch (error) {
-    redirectWithFeedback(
-      listPath,
-      "error",
-      error instanceof Error ? error.message : "Técnico inválido.",
-    );
+  if (isAdmin) {
+    try {
+      idTecResponsavel = parseOptionalTecnicoId(formData.get("id_tec_responsavel"));
+    } catch (error) {
+      redirectWithFeedback(
+        listPath,
+        "error",
+        error instanceof Error ? error.message : "Técnico inválido.",
+      );
+    }
+  } else {
+    idTecResponsavel = session.tecnico.id_tec;
   }
 
   if (!nomeLab) {
@@ -67,14 +72,17 @@ export async function createLaboratorio(formData: FormData) {
 }
 
 export async function updateLaboratorio(formData: FormData) {
-  await requireTecnico();
+  const session = await requireTecnico();
+  const isAdmin = session.tecnico.is_admin;
 
   let idLab = 0;
   let idTecResponsavel: number | null = null;
 
   try {
     idLab = asPositiveInt(formData.get("id_lab"), "laboratório");
-    idTecResponsavel = parseOptionalTecnicoId(formData.get("id_tec_responsavel"));
+    if (isAdmin) {
+      idTecResponsavel = parseOptionalTecnicoId(formData.get("id_tec_responsavel"));
+    }
   } catch (error) {
     redirectWithFeedback(
       listPath,
@@ -93,15 +101,13 @@ export async function updateLaboratorio(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
-    .from("laboratorio")
-    .update({
-      nome_lab: nomeLab,
-      local_lab: localLab,
-      ramal_lab: ramalLab,
-      id_tec_responsavel: idTecResponsavel,
-    })
-    .eq("id_lab", idLab);
+  const payload = {
+    nome_lab: nomeLab,
+    local_lab: localLab,
+    ramal_lab: ramalLab,
+    ...(isAdmin ? { id_tec_responsavel: idTecResponsavel } : {}),
+  };
+  const { error } = await supabase.from("laboratorio").update(payload).eq("id_lab", idLab);
 
   if (error) {
     redirectWithFeedback(editPath, "error", error.message);

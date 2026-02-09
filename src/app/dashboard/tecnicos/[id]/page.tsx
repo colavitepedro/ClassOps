@@ -2,9 +2,12 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
+import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
-import { requireTecnico } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -25,7 +28,7 @@ export default async function EditTecnicoPage({
   params,
   searchParams,
 }: EditTecnicoPageProps) {
-  const session = await requireTecnico();
+  const session = await requireAdmin();
   const resolvedParams = await params;
   const resolvedSearch = await searchParams;
   const idTec = parseRouteId(resolvedParams.id);
@@ -58,7 +61,14 @@ export default async function EditTecnicoPage({
       <FeedbackBanner error={resolvedSearch.error} message={resolvedSearch.message} />
 
       <Card className="max-w-xl p-5 sm:p-6">
-        <form action={updateTecnico} className="space-y-3">
+        <ConfirmActionForm
+          action={updateTecnico}
+          confirmTitle="Salvar alterações do técnico?"
+          confirmDescription="Confirme para atualizar o nome e o status (ativo/inativo)."
+          confirmLabel="Salvar"
+          cancelLabel="Cancelar"
+          className="space-y-3"
+        >
           <input type="hidden" name="id_tec" value={tecnico.id_tec} />
           <Input name="nome_tec" defaultValue={tecnico.nome_tec} required />
           <Input
@@ -72,6 +82,7 @@ export default async function EditTecnicoPage({
               name="ativo"
               defaultChecked={tecnico.ativo}
               disabled={session.tecnico.id_tec === tecnico.id_tec}
+              className="accent-[color:var(--color-accent)]"
             />
             Técnico ativo
           </label>
@@ -80,10 +91,11 @@ export default async function EditTecnicoPage({
               Seu próprio usuário não pode ser desativado por segurança.
             </p>
           ) : null}
-          <button className="h-11 w-full rounded-[var(--radius-lg)] bg-[color:var(--color-accent)] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(31,76,216,0.22)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(31,76,216,0.26)] active:translate-y-0">
+          <Button type="submit" className="w-full">
+            <Icons.check aria-hidden="true" className="h-5 w-5" />
             Salvar alterações
-          </button>
-        </form>
+          </Button>
+        </ConfirmActionForm>
       </Card>
     </div>
   );

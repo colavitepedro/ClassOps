@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireTecnico } from "@/lib/auth";
+import { requireAdmin } from "@/lib/auth";
 import {
   asNonEmptyString,
   asPositiveInt,
@@ -18,7 +18,7 @@ function revalidate() {
 }
 
 export async function updateTecnico(formData: FormData) {
-  const session = await requireTecnico();
+  const session = await requireAdmin();
 
   let idTec = 0;
   try {

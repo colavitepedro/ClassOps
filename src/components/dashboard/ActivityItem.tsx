@@ -24,14 +24,18 @@ const toneStyles: Record<
     badge: "border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-muted)]",
   },
   future: {
-    wrapper: "border-sky-200 bg-sky-50/70",
-    dot: "bg-sky-500",
-    badge: "border-sky-200 bg-white text-sky-700",
+    wrapper:
+      "border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)]",
+    dot: "bg-sky-400",
+    badge:
+      "border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)]",
   },
   past: {
-    wrapper: "border-amber-200 bg-amber-50/70",
-    dot: "bg-amber-500",
-    badge: "border-amber-200 bg-white text-amber-700",
+    wrapper:
+      "border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)]",
+    dot: "bg-amber-300",
+    badge:
+      "border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] text-[color:var(--tone-warning-fg)]",
   },
 };
 
