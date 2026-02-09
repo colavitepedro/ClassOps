@@ -1,0 +1,14 @@
+BEGIN;
+
+-- Reset only the academic modules requested for fresh testing.
+-- Keep cursos and inventory/lab entities untouched.
+
+TRUNCATE TABLE IF EXISTS public.aula_item RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS public.aula RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS public.turma_professor RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS public.turma RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS public.professor_telefone RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS public.professor RESTART IDENTITY CASCADE;
+TRUNCATE TABLE IF EXISTS public.disciplina RESTART IDENTITY CASCADE;
+
+COMMIT;

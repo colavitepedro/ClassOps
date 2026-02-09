@@ -1,0 +1,33 @@
+﻿import Link from "next/link";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+
+export function Topbar() {
+  const today = new Date();
+  const formatted = new Intl.DateTimeFormat("pt-BR", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(today);
+
+  return (
+    <header className="sticky top-0 z-10 border-b border-[color:var(--color-border)] bg-[color:var(--color-surface)]/95 px-6 py-4 shadow-sm backdrop-blur md:px-10">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="space-y-1">
+          <p className="text-sm text-[color:var(--color-muted)]">{formatted}</p>
+          <h1 className="text-lg font-semibold text-[color:var(--color-fg)]">Painel</h1>
+        </div>
+        <div className="flex w-full flex-1 items-center gap-3 md:w-auto md:flex-initial">
+          <Input placeholder="Buscar aulas, usuários e processos..." />
+          <Link href="/login" className="w-full md:w-auto">
+            <Button variant="ghost" className="w-full whitespace-nowrap">
+              Entrar
+            </Button>
+          </Link>
+        </div>
+      </div>
+    </header>
+  );
+}

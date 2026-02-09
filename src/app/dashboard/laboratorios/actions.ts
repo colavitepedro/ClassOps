@@ -1,0 +1,142 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { requireTecnico } from "@/lib/auth";
+import {
+  asNonEmptyString,
+  asOptionalString,
+  asPositiveInt,
+  redirectWithFeedback,
+} from "@/lib/dashboard";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+const listPath = "/dashboard/laboratorios";
+
+function revalidate() {
+  revalidatePath("/dashboard");
+  revalidatePath(listPath);
+}
+
+function parseOptionalTecnicoId(raw: FormDataEntryValue | null) {
+  const value = String(raw ?? "").trim();
+
+  if (!value) {
+    return null;
+  }
+
+  return asPositiveInt(value, "técnico responsável");
+}
+
+export async function createLaboratorio(formData: FormData) {
+  await requireTecnico();
+
+  const nomeLab = asNonEmptyString(formData.get("nome_lab"));
+  const localLab = asOptionalString(formData.get("local_lab"));
+  const ramalLab = asOptionalString(formData.get("ramal_lab"));
+  let idTecResponsavel: number | null = null;
+
+  try {
+    idTecResponsavel = parseOptionalTecnicoId(formData.get("id_tec_responsavel"));
+  } catch (error) {
+    redirectWithFeedback(
+      listPath,
+      "error",
+      error instanceof Error ? error.message : "Técnico inválido.",
+    );
+  }
+
+  if (!nomeLab) {
+    redirectWithFeedback(listPath, "error", "Informe o nome do laboratório.");
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from("laboratorio").insert({
+    nome_lab: nomeLab,
+    local_lab: localLab,
+    ramal_lab: ramalLab,
+    id_tec_responsavel: idTecResponsavel,
+  });
+
+  if (error) {
+    redirectWithFeedback(listPath, "error", error.message);
+  }
+
+  revalidate();
+  redirectWithFeedback(listPath, "message", "Laboratório cadastrado com sucesso.");
+}
+
+export async function updateLaboratorio(formData: FormData) {
+  await requireTecnico();
+
+  let idLab = 0;
+  let idTecResponsavel: number | null = null;
+
+  try {
+    idLab = asPositiveInt(formData.get("id_lab"), "laboratório");
+    idTecResponsavel = parseOptionalTecnicoId(formData.get("id_tec_responsavel"));
+  } catch (error) {
+    redirectWithFeedback(
+      listPath,
+      "error",
+      error instanceof Error ? error.message : "Dados inválidos.",
+    );
+  }
+
+  const nomeLab = asNonEmptyString(formData.get("nome_lab"));
+  const localLab = asOptionalString(formData.get("local_lab"));
+  const ramalLab = asOptionalString(formData.get("ramal_lab"));
+  const editPath = `${listPath}/${idLab}`;
+
+  if (!nomeLab) {
+    redirectWithFeedback(editPath, "error", "Informe o nome do laboratório.");
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase
+    .from("laboratorio")
+    .update({
+      nome_lab: nomeLab,
+      local_lab: localLab,
+      ramal_lab: ramalLab,
+      id_tec_responsavel: idTecResponsavel,
+    })
+    .eq("id_lab", idLab);
+
+  if (error) {
+    redirectWithFeedback(editPath, "error", error.message);
+  }
+
+  revalidate();
+  redirectWithFeedback(listPath, "message", "Laboratório atualizado com sucesso.");
+}
+
+export async function deleteLaboratorio(formData: FormData) {
+  await requireTecnico();
+
+  let idLab = 0;
+
+  try {
+    idLab = asPositiveInt(formData.get("id_lab"), "laboratório");
+  } catch (error) {
+    redirectWithFeedback(
+      listPath,
+      "error",
+      error instanceof Error ? error.message : "Laboratório inválido.",
+    );
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from("laboratorio").delete().eq("id_lab", idLab);
+
+  if (error) {
+    redirectWithFeedback(
+      listPath,
+      "error",
+      "Não foi possível excluir. Verifique aulas, estoque e gerência vinculados.",
+    );
+  }
+
+  revalidate();
+  redirectWithFeedback(listPath, "message", "Laboratório excluído com sucesso.");
+}

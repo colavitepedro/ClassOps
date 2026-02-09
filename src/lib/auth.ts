@@ -1,0 +1,53 @@
+import { redirect } from "next/navigation";
+
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+type TecnicoAuth = {
+  id_tec: number;
+  nome_tec: string;
+  auth_user_id: string;
+  ativo: boolean;
+};
+
+export async function getCurrentUser() {
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase.auth.getUser();
+
+  if (error) {
+    return null;
+  }
+
+  return data.user ?? null;
+}
+
+export async function getCurrentTecnico() {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    return null;
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { data, error } = await supabase
+    .from("tecnico")
+    .select("id_tec, nome_tec, auth_user_id, ativo")
+    .eq("auth_user_id", user.id)
+    .eq("ativo", true)
+    .maybeSingle();
+
+  if (error || !data) {
+    return null;
+  }
+
+  return { user, tecnico: data as TecnicoAuth };
+}
+
+export async function requireTecnico() {
+  const session = await getCurrentTecnico();
+
+  if (!session) {
+    redirect("/login?error=Conta%20sem%20perfil%20t%C3%A9cnico%20ativo");
+  }
+
+  return session;
+}

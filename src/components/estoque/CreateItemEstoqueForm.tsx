@@ -1,0 +1,171 @@
+﻿"use client";
+
+import { useMemo, useState } from "react";
+
+import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+type ItemType = "A" | "B" | "C";
+
+const itemTypeCards: Array<{
+  id: ItemType;
+  label: string;
+  subtitle: string;
+  panelClass: string;
+  selectedClass: string;
+}> = [
+  {
+    id: "A",
+    label: "Equipamento",
+    subtitle: "Patrimônio, modelo e fabricante",
+    panelClass:
+      "border-sky-200 bg-gradient-to-br from-sky-50 to-white text-sky-900",
+    selectedClass: "ring-2 ring-sky-400 border-sky-400",
+  },
+  {
+    id: "B",
+    label: "Reagente",
+    subtitle: "Validade, risco e identificadores",
+    panelClass:
+      "border-amber-200 bg-gradient-to-br from-amber-50 to-white text-amber-900",
+    selectedClass: "ring-2 ring-amber-400 border-amber-400",
+  },
+  {
+    id: "C",
+    label: "Consumível",
+    subtitle: "Uso recorrente e descarte",
+    panelClass:
+      "border-emerald-200 bg-gradient-to-br from-emerald-50 to-white text-emerald-900",
+    selectedClass: "ring-2 ring-emerald-400 border-emerald-400",
+  },
+];
+
+interface CreateItemEstoqueFormProps {
+  action: (formData: FormData) => void | Promise<void>;
+}
+
+export function CreateItemEstoqueForm({ action }: CreateItemEstoqueFormProps) {
+  const [itemType, setItemType] = useState<ItemType>("A");
+
+  const helperText = useMemo(() => {
+    if (itemType === "A") {
+      return "Você está registrando um equipamento. Número de patrimônio é obrigatório.";
+    }
+
+    if (itemType === "B") {
+      return "Você está registrando um reagente. Data de validade é obrigatória.";
+    }
+
+    return "Você está registrando um consumível. Informe o tipo e se é descartável.";
+  }, [itemType]);
+
+  return (
+    <form action={action} className="mt-4 space-y-4">
+      <input type="hidden" name="tipo_controle" value={itemType} />
+
+      <div className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--color-muted)]">
+          1) Tipo de item
+        </p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {itemTypeCards.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setItemType(item.id)}
+              className={cn(
+                "rounded-[var(--radius-lg)] border px-3 py-3 text-left shadow-sm transition hover:-translate-y-0.5",
+                item.panelClass,
+                itemType === item.id ? item.selectedClass : "",
+              )}
+              aria-pressed={itemType === item.id}
+            >
+              <p className="text-sm font-semibold">{item.label}</p>
+              <p className="mt-1 text-xs opacity-80">{item.subtitle}</p>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3 text-sm text-[color:var(--color-fg)]">
+        {helperText}
+      </div>
+
+      <div className="space-y-2">
+        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--color-muted)]">
+          2) Dados básicos
+        </p>
+        <Input name="nome_item" placeholder="Nome do item" required />
+        <Input
+          name="unidade_medida"
+          placeholder="Unidade (ex.: un, ml, kg)"
+          required
+        />
+      </div>
+
+      {itemType === "A" ? (
+        <div className="rounded-[var(--radius-lg)] border border-sky-200 bg-sky-50/70 p-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-sky-700">
+            3) Campos de equipamento
+          </p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <Input
+              name="num_patrimonio"
+              placeholder="Número de patrimônio (obrigatório)"
+              required
+            />
+            <Input name="modelo" placeholder="Modelo" />
+            <Input name="fabricante" placeholder="Fabricante" />
+            <Input name="status" placeholder="Status" />
+            <Input name="data_compra" type="date" placeholder="Data de compra" />
+          </div>
+        </div>
+      ) : null}
+
+      {itemType === "B" ? (
+        <div className="rounded-[var(--radius-lg)] border border-amber-200 bg-amber-50/80 p-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-amber-700">
+            3) Campos de reagente
+          </p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <Input
+              name="data_validade"
+              type="date"
+              placeholder="Validade (obrigatória)"
+              required
+            />
+            <Input name="forma_fisica" placeholder="Forma física" />
+            <Input name="risco" placeholder="Risco" />
+            <Input name="ncm" placeholder="NCM" />
+            <Input name="cas" placeholder="CAS" />
+          </div>
+        </div>
+      ) : null}
+
+      {itemType === "C" ? (
+        <div className="rounded-[var(--radius-lg)] border border-emerald-200 bg-emerald-50/80 p-3">
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
+            3) Campos de consumível
+          </p>
+          <div className="mt-2 grid gap-3 sm:grid-cols-2">
+            <Input name="tipo_consumivel" placeholder="Tipo de consumível" />
+            <label className="inline-flex h-11 items-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm">
+              <input
+                type="checkbox"
+                name="descartavel"
+                defaultChecked
+                className="accent-black"
+              />
+              Descartável
+            </label>
+          </div>
+        </div>
+      ) : null}
+
+      <button className="h-11 w-full rounded-[var(--radius-lg)] bg-[color:var(--color-accent)] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(0,0,0,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(0,0,0,0.32)]">
+        Criar item
+      </button>
+    </form>
+  );
+}
+

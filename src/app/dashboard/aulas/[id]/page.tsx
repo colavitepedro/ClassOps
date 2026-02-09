@@ -1,0 +1,151 @@
+﻿import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
+import { Card } from "@/components/ui/card";
+import { requireTecnico } from "@/lib/auth";
+import { parseRouteId } from "@/lib/dashboard";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+import { updateAula } from "../actions";
+
+type Params = Promise<{ id: string }>;
+type SearchParams = Promise<{
+  error?: string;
+  message?: string;
+}>;
+
+interface EditAulaPageProps {
+  params: Params;
+  searchParams: SearchParams;
+}
+
+export default async function EditAulaPage({
+  params,
+  searchParams,
+}: EditAulaPageProps) {
+  await requireTecnico();
+  const resolvedParams = await params;
+  const resolvedSearch = await searchParams;
+  const idAula = parseRouteId(resolvedParams.id);
+  const supabase = await createSupabaseServerClient();
+
+  const [{ data: aula }, { data: turmas }, { data: laboratorios }] = await Promise.all([
+    supabase
+      .from("aula")
+      .select(
+        "id_aula, id_turma, id_lab, data_aula, inicio_aula, fim_aula, cor_hex, observacoes",
+      )
+      .eq("id_aula", idAula)
+      .maybeSingle(),
+    supabase
+      .from("turma")
+      .select("id_turma, codigo_turma, ano, semestre_letivo, disciplina:id_disciplina(nome)")
+      .order("id_turma", { ascending: false }),
+    supabase.from("laboratorio").select("id_lab, nome_lab").order("nome_lab"),
+  ]);
+
+  if (!aula) {
+    notFound();
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <Link
+          href="/dashboard/aulas"
+          className="text-sm text-[color:var(--color-muted)] hover:underline"
+        >
+          Voltar para aulas
+        </Link>
+        <h1 className="text-2xl font-semibold text-[color:var(--color-fg)]">Editar aula</h1>
+      </div>
+
+      <FeedbackBanner error={resolvedSearch.error} message={resolvedSearch.message} />
+
+      <Card className="max-w-xl p-5 sm:p-6">
+        <form action={updateAula} className="space-y-3">
+          <input type="hidden" name="id_aula" value={aula.id_aula} />
+          <select
+            name="id_turma"
+            className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+            defaultValue={aula.id_turma}
+            required
+          >
+            {turmas?.map((turma) => (
+              <option key={turma.id_turma} value={turma.id_turma}>
+                #{turma.id_turma} - {turma.codigo_turma} | {turma.disciplina?.nome ?? "Disciplina"}
+              </option>
+            ))}
+          </select>
+          <select
+            name="id_lab"
+            className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+            defaultValue={aula.id_lab}
+            required
+          >
+            {laboratorios?.map((laboratorio) => (
+              <option key={laboratorio.id_lab} value={laboratorio.id_lab}>
+                {laboratorio.nome_lab}
+              </option>
+            ))}
+          </select>
+          <input
+            type="date"
+            name="data_aula"
+            defaultValue={aula.data_aula}
+            className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+            required
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              type="time"
+              name="inicio_aula"
+              defaultValue={aula.inicio_aula}
+              className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+              required
+            />
+            <input
+              type="time"
+              name="fim_aula"
+              defaultValue={aula.fim_aula}
+              className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+              required
+            />
+          </div>
+
+          <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3">
+            <label
+              htmlFor="cor_hex"
+              className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--color-muted)]"
+            >
+              Cor da aula
+            </label>
+            <div className="mt-2 flex items-center gap-3">
+              <input
+                id="cor_hex"
+                type="color"
+                name="cor_hex"
+                defaultValue={aula.cor_hex ?? "#111111"}
+                className="h-10 w-14 cursor-pointer rounded-md border border-[color:var(--color-border)] bg-transparent"
+              />
+              <p className="text-xs text-[color:var(--color-muted)]">
+                Ajuste a cor usada na agenda mensal.
+              </p>
+            </div>
+          </div>
+
+          <textarea
+            name="observacoes"
+            defaultValue={aula.observacoes ?? ""}
+            className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+            placeholder="Observações da aula"
+          />
+          <button className="h-11 w-full rounded-[var(--radius-lg)] bg-[color:var(--color-accent)] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(15,15,15,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(15,15,15,0.32)] active:translate-y-0">
+            Salvar alterações
+          </button>
+        </form>
+      </Card>
+    </div>
+  );
+}

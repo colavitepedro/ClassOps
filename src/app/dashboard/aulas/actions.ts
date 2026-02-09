@@ -1,0 +1,220 @@
+﻿"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { requireTecnico } from "@/lib/auth";
+import {
+  asHexColor,
+  asNonEmptyString,
+  asOptionalString,
+  asPositiveInt,
+  redirectWithFeedback,
+} from "@/lib/dashboard";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+const listPath = "/dashboard/aulas";
+
+function revalidate() {
+  revalidatePath("/dashboard");
+  revalidatePath(listPath);
+}
+
+function validateTimeRange(inicio: string, fim: string, path: string) {
+  if (!inicio || !fim) {
+    redirectWithFeedback(path, "error", "Informe horário inicial e final.");
+  }
+
+  if (fim <= inicio) {
+    redirectWithFeedback(path, "error", "Horário final deve ser maior que o inicial.");
+  }
+}
+
+function monthFromDate(date: string) {
+  return date.slice(0, 7);
+}
+
+function isMissingColorColumnError(message: string | undefined) {
+  return (message ?? "").toLowerCase().includes("cor_hex");
+}
+
+export async function createAula(formData: FormData) {
+  await requireTecnico();
+
+  let idTurma = 0;
+  let idLab = 0;
+  let corHex = "#111111";
+
+  try {
+    idTurma = asPositiveInt(formData.get("id_turma"), "turma");
+    idLab = asPositiveInt(formData.get("id_lab"), "laboratório");
+    corHex = asHexColor(formData.get("cor_hex"), "cor da aula");
+  } catch (error) {
+    redirectWithFeedback(
+      listPath,
+      "error",
+      error instanceof Error ? error.message : "Dados da aula inválidos.",
+    );
+  }
+
+  const dataAula = asNonEmptyString(formData.get("data_aula"));
+  const inicioAula = asNonEmptyString(formData.get("inicio_aula"));
+  const fimAula = asNonEmptyString(formData.get("fim_aula"));
+  const observacoes = asOptionalString(formData.get("observacoes"));
+
+  if (!dataAula) {
+    redirectWithFeedback(listPath, "error", "Informe a data da aula.");
+  }
+
+  validateTimeRange(inicioAula, fimAula, listPath);
+
+  const supabase = await createSupabaseServerClient();
+  const payloadWithColor = {
+    id_turma: idTurma,
+    id_lab: idLab,
+    data_aula: dataAula,
+    inicio_aula: inicioAula,
+    fim_aula: fimAula,
+    cor_hex: corHex,
+    observacoes,
+  };
+  const payloadWithoutColor = {
+    id_turma: idTurma,
+    id_lab: idLab,
+    data_aula: dataAula,
+    inicio_aula: inicioAula,
+    fim_aula: fimAula,
+    observacoes,
+  };
+
+  let { error } = await supabase.from("aula").insert(payloadWithColor);
+  let warningMessage: string | null = null;
+
+  if (error && isMissingColorColumnError(error.message)) {
+    const fallback = await supabase.from("aula").insert(payloadWithoutColor);
+    error = fallback.error;
+    warningMessage =
+      "Aula criada sem cor porque a coluna cor_hex ainda não está no cache do Supabase. Aplique as migrations pendentes.";
+  }
+
+  if (error) {
+    redirectWithFeedback(listPath, "error", error.message);
+  }
+
+  revalidate();
+  const targetMonth = monthFromDate(dataAula);
+  redirectWithFeedback(
+    `${listPath}?mes=${targetMonth}`,
+    "message",
+    warningMessage ?? "Aula cadastrada com sucesso.",
+  );
+}
+
+export async function updateAula(formData: FormData) {
+  await requireTecnico();
+
+  let idAula = 0;
+  let idTurma = 0;
+  let idLab = 0;
+  let corHex = "#111111";
+
+  try {
+    idAula = asPositiveInt(formData.get("id_aula"), "aula");
+    idTurma = asPositiveInt(formData.get("id_turma"), "turma");
+    idLab = asPositiveInt(formData.get("id_lab"), "laboratório");
+    corHex = asHexColor(formData.get("cor_hex"), "cor da aula");
+  } catch (error) {
+    redirectWithFeedback(
+      listPath,
+      "error",
+      error instanceof Error ? error.message : "Dados da aula inválidos.",
+    );
+  }
+
+  const dataAula = asNonEmptyString(formData.get("data_aula"));
+  const inicioAula = asNonEmptyString(formData.get("inicio_aula"));
+  const fimAula = asNonEmptyString(formData.get("fim_aula"));
+  const observacoes = asOptionalString(formData.get("observacoes"));
+  const editPath = `${listPath}/${idAula}`;
+
+  if (!dataAula) {
+    redirectWithFeedback(editPath, "error", "Informe a data da aula.");
+  }
+
+  validateTimeRange(inicioAula, fimAula, editPath);
+
+  const supabase = await createSupabaseServerClient();
+  const payloadWithColor = {
+    id_turma: idTurma,
+    id_lab: idLab,
+    data_aula: dataAula,
+    inicio_aula: inicioAula,
+    fim_aula: fimAula,
+    cor_hex: corHex,
+    observacoes,
+  };
+  const payloadWithoutColor = {
+    id_turma: idTurma,
+    id_lab: idLab,
+    data_aula: dataAula,
+    inicio_aula: inicioAula,
+    fim_aula: fimAula,
+    observacoes,
+  };
+
+  let { error } = await supabase
+    .from("aula")
+    .update(payloadWithColor)
+    .eq("id_aula", idAula);
+  let warningMessage: string | null = null;
+
+  if (error && isMissingColorColumnError(error.message)) {
+    const fallback = await supabase
+      .from("aula")
+      .update(payloadWithoutColor)
+      .eq("id_aula", idAula);
+    error = fallback.error;
+    warningMessage =
+      "Aula atualizada sem cor porque a coluna cor_hex ainda não está no cache do Supabase. Aplique as migrations pendentes.";
+  }
+
+  if (error) {
+    redirectWithFeedback(editPath, "error", error.message);
+  }
+
+  revalidate();
+  const targetMonth = monthFromDate(dataAula);
+  redirectWithFeedback(
+    `${listPath}?mes=${targetMonth}`,
+    "message",
+    warningMessage ?? "Aula atualizada com sucesso.",
+  );
+}
+
+export async function deleteAula(formData: FormData) {
+  await requireTecnico();
+
+  let idAula = 0;
+  try {
+    idAula = asPositiveInt(formData.get("id_aula"), "aula");
+  } catch (error) {
+    redirectWithFeedback(
+      listPath,
+      "error",
+      error instanceof Error ? error.message : "Aula inválida.",
+    );
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.from("aula").delete().eq("id_aula", idAula);
+
+  if (error) {
+    redirectWithFeedback(
+      listPath,
+      "error",
+      "Não foi possível excluir. Verifique registros vinculados.",
+    );
+  }
+
+  revalidate();
+  redirectWithFeedback(listPath, "message", "Aula excluída com sucesso.");
+}

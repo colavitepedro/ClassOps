@@ -1,0 +1,150 @@
+﻿import Link from "next/link";
+import { notFound } from "next/navigation";
+
+import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
+import { Card } from "@/components/ui/card";
+import { requireTecnico } from "@/lib/auth";
+import { parseRouteId } from "@/lib/dashboard";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+
+import { updateTurma } from "../actions";
+
+type Params = Promise<{ id: string }>;
+type SearchParams = Promise<{
+  error?: string;
+  message?: string;
+}>;
+
+interface EditTurmaPageProps {
+  params: Params;
+  searchParams: SearchParams;
+}
+
+export default async function EditTurmaPage({
+  params,
+  searchParams,
+}: EditTurmaPageProps) {
+  await requireTecnico();
+  const resolvedParams = await params;
+  const resolvedSearch = await searchParams;
+  const idTurma = parseRouteId(resolvedParams.id);
+  const supabase = await createSupabaseServerClient();
+
+  const [{ data: turma }, { data: cursos }, { data: disciplinas }, { data: professores }] =
+    await Promise.all([
+      supabase
+        .from("turma")
+        .select(
+          "id_turma, id_curso, id_disciplina, ano, semestre_letivo, turno, codigo_turma, turma_professor(id_prof)",
+        )
+        .eq("id_turma", idTurma)
+        .maybeSingle(),
+      supabase.from("curso").select("id_curso, nome").order("nome"),
+      supabase.from("disciplina").select("id_disciplina, nome").order("nome"),
+      supabase.from("professor").select("id_prof, nome").order("nome"),
+    ]);
+
+  if (!turma) {
+    notFound();
+  }
+
+  const selectedProfessorId = turma.turma_professor?.[0]?.id_prof
+    ? String(turma.turma_professor[0].id_prof)
+    : "";
+
+  return (
+    <div className="space-y-6">
+      <div className="space-y-2">
+        <Link
+          href="/dashboard/turmas"
+          className="text-sm text-[color:var(--color-muted)] hover:underline"
+        >
+          Voltar para turmas
+        </Link>
+        <h1 className="text-2xl font-semibold text-[color:var(--color-fg)]">
+          Editar turma
+        </h1>
+      </div>
+
+      <FeedbackBanner error={resolvedSearch.error} message={resolvedSearch.message} />
+
+      <Card className="max-w-xl p-5 sm:p-6">
+        <form action={updateTurma} className="space-y-3">
+          <input type="hidden" name="id_turma" value={turma.id_turma} />
+          <select
+            name="id_curso"
+            className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+            defaultValue={turma.id_curso}
+            required
+          >
+            {cursos?.map((curso) => (
+              <option key={curso.id_curso} value={curso.id_curso}>
+                {curso.nome}
+              </option>
+            ))}
+          </select>
+          <select
+            name="id_disciplina"
+            className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+            defaultValue={turma.id_disciplina}
+            required
+          >
+            {disciplinas?.map((disciplina) => (
+              <option key={disciplina.id_disciplina} value={disciplina.id_disciplina}>
+                {disciplina.nome}
+              </option>
+            ))}
+          </select>
+          <select
+            name="id_prof"
+            className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+            defaultValue={selectedProfessorId}
+          >
+            <option value="">Sem professor definido</option>
+            {professores?.map((professor) => (
+              <option key={professor.id_prof} value={professor.id_prof}>
+                {professor.nome}
+              </option>
+            ))}
+          </select>
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              name="ano"
+              type="number"
+              min={2020}
+              defaultValue={turma.ano}
+              className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+              required
+            />
+            <select
+              name="semestre_letivo"
+              className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+              defaultValue={turma.semestre_letivo}
+              required
+            >
+              <option value="1">Semestre 1</option>
+              <option value="2">Semestre 2</option>
+            </select>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <input
+              name="codigo_turma"
+              defaultValue={turma.codigo_turma}
+              className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+              placeholder="Código da turma"
+            />
+            <input
+              name="turno"
+              defaultValue={turma.turno ?? ""}
+              className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+              placeholder="Turno"
+            />
+          </div>
+          <button className="h-11 w-full rounded-[var(--radius-lg)] bg-[color:var(--color-accent)] text-sm font-semibold text-white shadow-[0_10px_24px_rgba(15,15,15,0.24)] transition hover:-translate-y-0.5 hover:shadow-[0_14px_30px_rgba(15,15,15,0.32)] active:translate-y-0">
+            Salvar alterações
+          </button>
+        </form>
+      </Card>
+    </div>
+  );
+}
