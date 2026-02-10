@@ -88,8 +88,7 @@ function itemTypeTag(tipo: "A" | "B" | "C") {
 }
 
 export default async function EstoquePage({ searchParams }: EstoquePageProps) {
-  const session = await requireTecnico();
-  const isAdmin = session.tecnico.is_admin;
+  await requireTecnico();
   const params = await searchParams;
   const supabase = await createSupabaseServerClient();
   const monthStart = monthStartIso();
@@ -201,30 +200,15 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
       </section>
 
       <div className="grid gap-6 xl:grid-cols-2">
-        {isAdmin ? (
-          <Card className="p-5 sm:p-6">
-            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-              Cadastro de item
-            </h2>
-            <CreateItemEstoqueForm action={createItemEstoque} />
-          </Card>
-        ) : (
-          <Card className="p-5 sm:p-6">
-            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-              Catálogo de itens
-            </h2>
-            <p className="mt-2 text-sm text-[color:var(--color-muted)]">
-              O cadastro de itens é gerenciado pelo administrador. Você pode registrar movimentações e consultar o saldo
-              dos seus laboratórios.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button variant="secondary" type="button" className="w-full sm:w-auto" disabled>
-                <Icons.plus aria-hidden="true" className="h-5 w-5" />
-                Criar item (Admin)
-              </Button>
-            </div>
-          </Card>
-        )}
+        <Card className="p-5 sm:p-6">
+          <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+            Cadastro de item
+          </h2>
+          <p className="mt-2 text-sm text-[color:var(--color-muted)]">
+            Itens criados aqui ficam visíveis apenas para o seu usuário (o administrador tem acesso total).
+          </p>
+          <CreateItemEstoqueForm action={createItemEstoque} />
+        </Card>
 
         <Card className="p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">

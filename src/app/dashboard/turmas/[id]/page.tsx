@@ -6,7 +6,7 @@ import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icons";
-import { requireAdmin } from "@/lib/auth";
+import { requireTecnico } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -27,7 +27,7 @@ export default async function EditTurmaPage({
   params,
   searchParams,
 }: EditTurmaPageProps) {
-  await requireAdmin();
+  await requireTecnico();
   const resolvedParams = await params;
   const resolvedSearch = await searchParams;
   const idTurma = parseRouteId(resolvedParams.id);

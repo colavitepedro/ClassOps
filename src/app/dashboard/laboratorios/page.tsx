@@ -9,6 +9,7 @@ import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { requireTecnico } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { buildTecnicoLabelMap } from "@/lib/tecnico-label";
 
 import { createLaboratorio, deleteLaboratorio } from "./actions";
 
@@ -42,6 +43,7 @@ export default async function LaboratoriosPage({
       : Promise.resolve({ data: [] as Array<{ id_tec: number; nome_tec: string }> }),
   ]);
   const tecnicos = tecnicosResult.data ?? [];
+  const tecnicoLabelMap = buildTecnicoLabelMap(tecnicos);
 
   const filteredLabs = (laboratorios ?? []).filter((lab) => {
     if (!query) {
@@ -51,6 +53,11 @@ export default async function LaboratoriosPage({
     const haystack = `${lab.nome_lab ?? ""} ${lab.local_lab ?? ""} ${lab.ramal_lab ?? ""} ${lab.tecnico?.nome_tec ?? ""}`.toLowerCase();
     return haystack.includes(query);
   });
+
+  function tecnicoDisplayName(idTec: number | null, nomeTec: string | null | undefined) {
+    if (!idTec) return nomeTec ?? "-";
+    return tecnicoLabelMap.get(idTec) ?? nomeTec ?? "-";
+  }
 
   return (
     <div className="space-y-6">
@@ -78,7 +85,7 @@ export default async function LaboratoriosPage({
                 <option value="">Sem técnico responsável</option>
                 {tecnicos.map((tecnico) => (
                   <option key={tecnico.id_tec} value={tecnico.id_tec}>
-                    {tecnico.nome_tec}
+                    {tecnicoLabelMap.get(tecnico.id_tec) ?? tecnico.nome_tec}
                   </option>
                 ))}
               </select>
@@ -144,7 +151,7 @@ export default async function LaboratoriosPage({
                       Local: {laboratorio.local_lab ?? laboratorio.ramal_lab ?? "-"}
                     </p>
                     <p className="mt-1 text-xs text-[color:var(--color-muted)]">
-                      Técnico: {laboratorio.tecnico?.nome_tec ?? "-"}
+                      Técnico: {tecnicoDisplayName(laboratorio.id_tec_responsavel ?? null, laboratorio.tecnico?.nome_tec)}
                     </p>
 
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -195,7 +202,7 @@ export default async function LaboratoriosPage({
                           {laboratorio.local_lab ?? laboratorio.ramal_lab ?? "-"}
                         </td>
                         <td className="px-2 py-3">
-                          {laboratorio.tecnico?.nome_tec ?? "-"}
+                          {tecnicoDisplayName(laboratorio.id_tec_responsavel ?? null, laboratorio.tecnico?.nome_tec)}
                         </td>
                         <td className="px-2 py-3">
                           <div className="flex flex-wrap items-center gap-2">

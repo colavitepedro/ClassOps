@@ -33,6 +33,7 @@ export async function updateTecnico(formData: FormData) {
 
   const nomeTec = asNonEmptyString(formData.get("nome_tec"));
   const ativo = String(formData.get("ativo") ?? "") === "on";
+  const isAdmin = String(formData.get("is_admin") ?? "") === "on";
 
   if (!nomeTec) {
     redirectWithFeedback(
@@ -51,11 +52,64 @@ export async function updateTecnico(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
+
+  if (isAdmin && !ativo) {
+    redirectWithFeedback(
+      `${listPath}/${idTec}`,
+      "error",
+      "Administrador precisa estar ativo.",
+    );
+  }
+
+  const { data: currentTecnico, error: currentTecnicoError } = await supabase
+    .from("tecnico")
+    .select("id_tec, is_admin, ativo")
+    .eq("id_tec", idTec)
+    .maybeSingle();
+
+  if (currentTecnicoError || !currentTecnico) {
+    redirectWithFeedback(
+      `${listPath}/${idTec}`,
+      "error",
+      currentTecnicoError?.message ?? "Técnico não encontrado.",
+    );
+  }
+
+  const wasActiveAdmin = Boolean(currentTecnico.is_admin && currentTecnico.ativo);
+  const willBeActiveAdmin = Boolean(isAdmin && ativo);
+
+  if (wasActiveAdmin && !willBeActiveAdmin) {
+    const { data: otherAdmins, error: otherAdminsError } = await supabase
+      .from("tecnico")
+      .select("id_tec")
+      .eq("is_admin", true)
+      .eq("ativo", true)
+      .neq("id_tec", idTec)
+      .limit(1);
+
+    if (otherAdminsError) {
+      redirectWithFeedback(
+        `${listPath}/${idTec}`,
+        "error",
+        otherAdminsError.message,
+      );
+    }
+
+    if (!otherAdmins || otherAdmins.length === 0) {
+      redirectWithFeedback(
+        `${listPath}/${idTec}`,
+        "error",
+        "Não é permitido remover/desativar o último administrador ativo do sistema.",
+      );
+    }
+  }
+
   const { error } = await supabase
     .from("tecnico")
     .update({
       nome_tec: nomeTec,
       ativo,
+      is_admin: isAdmin,
     })
     .eq("id_tec", idTec);
 

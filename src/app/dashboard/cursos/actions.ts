@@ -8,7 +8,7 @@ import {
   asPositiveInt,
   redirectWithFeedback,
 } from "@/lib/dashboard";
-import { requireAdmin } from "@/lib/auth";
+import { requireTecnico } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const listPath = "/dashboard/cursos";
@@ -19,7 +19,7 @@ function revalidate() {
 }
 
 export async function createCurso(formData: FormData) {
-  await requireAdmin();
+  await requireTecnico();
 
   const nome = asNonEmptyString(formData.get("nome"));
   const corHex = asOptionalString(formData.get("cor_hex"));
@@ -43,7 +43,7 @@ export async function createCurso(formData: FormData) {
 }
 
 export async function updateCurso(formData: FormData) {
-  await requireAdmin();
+  await requireTecnico();
 
   let idCurso = 0;
 
@@ -83,7 +83,7 @@ export async function updateCurso(formData: FormData) {
 }
 
 export async function deleteCurso(formData: FormData) {
-  await requireAdmin();
+  await requireTecnico();
 
   let idCurso = 0;
 

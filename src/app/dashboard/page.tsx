@@ -50,15 +50,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   const monthEnd = monthEndIso();
   const moduleNavItems = (isAdmin
     ? dashboardNavItems
-    : dashboardNavItems.filter((item) =>
-        [
-          "/dashboard",
-          "/dashboard/laboratorios",
-          "/dashboard/aulas",
-          "/dashboard/estoque",
-          "/dashboard/perfil",
-        ].includes(item.href),
-      )
+    : dashboardNavItems.filter((item) => item.href !== "/dashboard/tecnicos")
   ).filter((item) => item.href !== "/dashboard");
 
   const [

@@ -6,7 +6,7 @@ import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icons";
-import { requireAdmin } from "@/lib/auth";
+import { requireTecnico } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { createTurma, deleteTurma } from "./actions";
@@ -22,7 +22,7 @@ interface TurmasPageProps {
 }
 
 export default async function TurmasPage({ searchParams }: TurmasPageProps) {
-  await requireAdmin();
+  await requireTecnico();
   const params = await searchParams;
   const supabase = await createSupabaseServerClient();
   const query = String(params.q ?? "").trim().toLowerCase();

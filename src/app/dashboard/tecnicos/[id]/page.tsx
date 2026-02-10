@@ -36,7 +36,7 @@ export default async function EditTecnicoPage({
 
   const { data: tecnico } = await supabase
     .from("tecnico")
-    .select("id_tec, nome_tec, ativo, auth_user_id, tecnico_email(email)")
+    .select("id_tec, nome_tec, ativo, is_admin, auth_user_id, tecnico_email(email)")
     .eq("id_tec", idTec)
     .maybeSingle();
 
@@ -64,7 +64,7 @@ export default async function EditTecnicoPage({
         <ConfirmActionForm
           action={updateTecnico}
           confirmTitle="Salvar alterações do técnico?"
-          confirmDescription="Confirme para atualizar o nome e o status (ativo/inativo)."
+          confirmDescription="Confirme para atualizar nome, status (ativo/inativo) e permissões de administrador."
           confirmLabel="Salvar"
           cancelLabel="Cancelar"
           className="space-y-3"
@@ -85,6 +85,15 @@ export default async function EditTecnicoPage({
               className="accent-[color:var(--color-accent)]"
             />
             Técnico ativo
+          </label>
+          <label className="flex items-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3 text-sm">
+            <input
+              type="checkbox"
+              name="is_admin"
+              defaultChecked={tecnico.is_admin}
+              className="accent-[color:var(--color-accent)]"
+            />
+            Administrador
           </label>
           {session.tecnico.id_tec === tecnico.id_tec ? (
             <p className="text-xs text-[color:var(--color-muted)]">

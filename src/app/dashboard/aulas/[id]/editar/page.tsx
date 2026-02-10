@@ -9,6 +9,11 @@ import { Icons } from "@/components/ui/icons";
 import { requireTecnico } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  buildTurmaBaseLabel,
+  buildTurmaLabelMap,
+  type TurmaLabelInput,
+} from "@/lib/turma-label";
 
 import { updateAula } from "../../actions";
 
@@ -41,7 +46,9 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
       .maybeSingle(),
     supabase
       .from("turma")
-      .select("id_turma, codigo_turma, ano, semestre_letivo, disciplina:id_disciplina(nome)")
+      .select(
+        "id_turma, codigo_turma, ano, semestre_letivo, turno, disciplina:id_disciplina(nome), turma_professor(professor:id_prof(nome))",
+      )
       .order("id_turma", { ascending: false }),
     supabase.from("laboratorio").select("id_lab, nome_lab").order("nome_lab"),
   ]);
@@ -52,6 +59,9 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
 
   const monthKey = resolvedSearch.mes && /^\d{4}-\d{2}$/.test(resolvedSearch.mes) ? resolvedSearch.mes : null;
   const backHref = monthKey ? `/dashboard/aulas?mes=${monthKey}` : `/dashboard/aulas/${idAula}`;
+  const turmaLabels = buildTurmaLabelMap((turmas ?? []) as TurmaLabelInput[], {
+    includeProfessor: true,
+  });
 
   return (
     <div className="space-y-6">
@@ -91,7 +101,8 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
           >
             {turmas?.map((turma) => (
               <option key={turma.id_turma} value={turma.id_turma}>
-                #{turma.id_turma} - {turma.codigo_turma} | {turma.disciplina?.nome ?? "Disciplina"}
+                {turmaLabels.get(turma.id_turma) ??
+                  buildTurmaBaseLabel(turma, { includeProfessor: true })}
               </option>
             ))}
           </select>

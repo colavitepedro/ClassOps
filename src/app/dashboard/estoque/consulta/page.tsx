@@ -111,8 +111,7 @@ function itemTypeTag(tipo: "A" | "B" | "C") {
 export default async function EstoqueConsultaPage({
   searchParams,
 }: EstoqueConsultaPageProps) {
-  const session = await requireTecnico();
-  const isAdmin = session.tecnico.is_admin;
+  await requireTecnico();
   const params = await searchParams;
   const supabase = await createSupabaseServerClient();
 
@@ -388,29 +387,23 @@ export default async function EstoqueConsultaPage({
                   </div>
 
                   <div className="mt-3 grid gap-2 lg:grid-cols-[1fr_1fr_auto]">
-                    {isAdmin ? (
-                      <details className="group">
-                        <summary className="cursor-pointer rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1 text-xs font-medium text-[color:var(--color-fg)]">
-                          Editar rápido
-                        </summary>
-                        <form
-                          action={updateItemEstoqueQuick}
-                          className="mt-2 space-y-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-3"
-                        >
-                          <input type="hidden" name="id_item" value={row.id_item} />
-                          <input type="hidden" name="return_to" value={returnTo} />
-                          <Input name="nome_item" defaultValue={itemNome} required />
-                          <Input name="unidade_medida" defaultValue={itemUnidade} required />
-                          <Button type="submit" size="sm" className="w-full">
-                            Salvar item
-                          </Button>
-                        </form>
-                      </details>
-                    ) : (
-                      <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3 text-xs text-[color:var(--color-muted)]">
-                        Edição do catálogo: apenas administrador.
-                      </div>
-                    )}
+                    <details className="group">
+                      <summary className="cursor-pointer rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1 text-xs font-medium text-[color:var(--color-fg)]">
+                        Editar rápido
+                      </summary>
+                      <form
+                        action={updateItemEstoqueQuick}
+                        className="mt-2 space-y-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-3"
+                      >
+                        <input type="hidden" name="id_item" value={row.id_item} />
+                        <input type="hidden" name="return_to" value={returnTo} />
+                        <Input name="nome_item" defaultValue={itemNome} required />
+                        <Input name="unidade_medida" defaultValue={itemUnidade} required />
+                        <Button type="submit" size="sm" className="w-full">
+                          Salvar item
+                        </Button>
+                      </form>
+                    </details>
 
                     {isEquipamento ? (
                       <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-2 text-xs text-[color:var(--tone-info-fg)]">
@@ -460,22 +453,20 @@ export default async function EstoqueConsultaPage({
                       </details>
                     )}
 
-                    {isAdmin ? (
-                      <ConfirmActionForm
-                        action={deleteItemEstoqueQuick}
-                        confirmTitle="Excluir item do catálogo?"
-                        confirmDescription="Confirme para excluir o item. A exclusão pode falhar se houver estoque/movimentações vinculadas."
-                        confirmLabel="Excluir"
-                        cancelLabel="Cancelar"
-                        tone="danger"
-                      >
-                        <input type="hidden" name="id_item" value={row.id_item} />
-                        <input type="hidden" name="return_to" value={returnTo} />
-                        <button className="rounded-full border border-[color:var(--color-danger)]/40 bg-[color:var(--color-surface)] px-3 py-1 text-xs font-medium text-[color:var(--color-danger)]">
-                          Excluir item
-                        </button>
-                      </ConfirmActionForm>
-                    ) : null}
+                    <ConfirmActionForm
+                      action={deleteItemEstoqueQuick}
+                      confirmTitle="Excluir item do catálogo?"
+                      confirmDescription="Confirme para excluir o item. A exclusão pode falhar se houver estoque/movimentações vinculadas."
+                      confirmLabel="Excluir"
+                      cancelLabel="Cancelar"
+                      tone="danger"
+                    >
+                      <input type="hidden" name="id_item" value={row.id_item} />
+                      <input type="hidden" name="return_to" value={returnTo} />
+                      <button className="rounded-full border border-[color:var(--color-danger)]/40 bg-[color:var(--color-surface)] px-3 py-1 text-xs font-medium text-[color:var(--color-danger)]">
+                        Excluir item
+                      </button>
+                    </ConfirmActionForm>
                   </div>
                 </article>
               );

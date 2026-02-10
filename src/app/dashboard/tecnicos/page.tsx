@@ -8,6 +8,7 @@ import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { requireAdmin } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { buildTecnicoLabelMap } from "@/lib/tecnico-label";
 
 type SearchParams = Promise<{
   error?: string;
@@ -27,9 +28,10 @@ export default async function TecnicosPage({ searchParams }: TecnicosPageProps) 
   const { data: tecnicos } = await supabase
     .from("tecnico")
     .select(
-      "id_tec, nome_tec, ativo, auth_user_id, tecnico_email(email), tecnico_telefone(telefone)",
+      "id_tec, nome_tec, ativo, is_admin, auth_user_id, tecnico_email(email), tecnico_telefone(telefone)",
     )
     .order("nome_tec");
+  const tecnicoLabelMap = buildTecnicoLabelMap(tecnicos ?? []);
 
   const filteredTecnicos = (tecnicos ?? []).filter((tecnico) => {
     if (!query) {
@@ -83,7 +85,7 @@ export default async function TecnicosPage({ searchParams }: TecnicosPageProps) 
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-[color:var(--color-fg)]">
-                        {tecnico.nome_tec}
+                        {tecnicoLabelMap.get(tecnico.id_tec) ?? tecnico.nome_tec}
                       </p>
                       <p className="mt-1 text-xs text-[color:var(--color-muted)]">
                         E-mail: {tecnico.tecnico_email?.[0]?.email ?? "-"}
@@ -92,15 +94,22 @@ export default async function TecnicosPage({ searchParams }: TecnicosPageProps) 
                         Telefone: {tecnico.tecnico_telefone?.[0]?.telefone ?? "-"}
                       </p>
                     </div>
-                    <span
-                      className={`rounded-full px-2 py-1 text-xs ${
-                        tecnico.ativo
-                          ? "bg-[color:var(--color-success)]/15 text-[color:var(--color-success)]"
-                          : "bg-[color:var(--color-danger)]/15 text-[color:var(--color-danger)]"
-                      }`}
-                    >
-                      {tecnico.ativo ? "Ativo" : "Inativo"}
-                    </span>
+                    <div className="flex flex-col items-end gap-1">
+                      {tecnico.is_admin ? (
+                        <span className="rounded-full border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-2 py-1 text-xs font-medium text-[color:var(--tone-info-fg)]">
+                          Admin
+                        </span>
+                      ) : null}
+                      <span
+                        className={`rounded-full px-2 py-1 text-xs ${
+                          tecnico.ativo
+                            ? "bg-[color:var(--color-success)]/15 text-[color:var(--color-success)]"
+                            : "bg-[color:var(--color-danger)]/15 text-[color:var(--color-danger)]"
+                        }`}
+                      >
+                        {tecnico.ativo ? "Ativo" : "Inativo"}
+                      </span>
+                    </div>
                   </div>
 
                   <div className="mt-3">
@@ -121,6 +130,7 @@ export default async function TecnicosPage({ searchParams }: TecnicosPageProps) 
                 <thead>
                   <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
                     <th className="px-2 py-2 font-medium">Nome</th>
+                    <th className="px-2 py-2 font-medium">Perfil</th>
                     <th className="px-2 py-2 font-medium">E-mail</th>
                     <th className="px-2 py-2 font-medium">Telefone</th>
                     <th className="px-2 py-2 font-medium">Status</th>
@@ -133,7 +143,16 @@ export default async function TecnicosPage({ searchParams }: TecnicosPageProps) 
                       key={tecnico.id_tec}
                       className="border-b border-[color:var(--color-border)] last:border-b-0"
                     >
-                      <td className="px-2 py-3 font-medium">{tecnico.nome_tec}</td>
+                      <td className="px-2 py-3 font-medium">{tecnicoLabelMap.get(tecnico.id_tec) ?? tecnico.nome_tec}</td>
+                      <td className="px-2 py-3">
+                        {tecnico.is_admin ? (
+                          <span className="rounded-full border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-2 py-1 text-xs font-medium text-[color:var(--tone-info-fg)]">
+                            Admin
+                          </span>
+                        ) : (
+                          <span className="text-xs text-[color:var(--color-muted)]">-</span>
+                        )}
+                      </td>
                       <td className="px-2 py-3">{tecnico.tecnico_email?.[0]?.email ?? "-"}</td>
                       <td className="px-2 py-3">
                         {tecnico.tecnico_telefone?.[0]?.telefone ?? "-"}

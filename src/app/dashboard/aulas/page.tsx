@@ -8,6 +8,11 @@ import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icons";
 import { requireTecnico } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  buildTurmaBaseLabel,
+  buildTurmaLabelMap,
+  type TurmaLabelInput,
+} from "@/lib/turma-label";
 
 import { createAula, deleteAula } from "./actions";
 
@@ -36,6 +41,7 @@ interface AulaView {
     codigo_turma: string;
     ano: number;
     semestre_letivo: number;
+    turno?: string | null;
     disciplina?: { nome: string } | null;
     turma_professor?: Array<{ professor?: { nome: string } | null }>;
   } | null;
@@ -98,7 +104,7 @@ async function fetchAulas(
   endDate: string,
 ) {
   const selectWithColor =
-    "id_aula, data_aula, inicio_aula, fim_aula, cor_hex, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(id_lab,nome_lab)";
+    "id_aula, data_aula, inicio_aula, fim_aula, cor_hex, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(id_lab,nome_lab)";
 
   const withColor = await supabase
     .from("aula")
@@ -126,7 +132,7 @@ async function fetchAulas(
   }
 
   const selectFallback =
-    "id_aula, data_aula, inicio_aula, fim_aula, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(id_lab,nome_lab)";
+    "id_aula, data_aula, inicio_aula, fim_aula, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(id_lab,nome_lab)";
 
   const fallback = await supabase
     .from("aula")
@@ -173,12 +179,33 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
     supabase
       .from("turma")
       .select(
-        "id_turma, codigo_turma, ano, semestre_letivo, disciplina:id_disciplina(nome), turma_professor(professor:id_prof(nome))",
+        "id_turma, codigo_turma, ano, semestre_letivo, turno, disciplina:id_disciplina(nome), turma_professor(professor:id_prof(nome))",
       )
       .order("id_turma", { ascending: false }),
     supabase.from("laboratorio").select("id_lab, nome_lab").order("nome_lab"),
     fetchAulas(supabase, monthWindow.startDate, monthWindow.endDate),
   ]);
+
+  const turmaBaseLabels = buildTurmaLabelMap((turmas ?? []) as TurmaLabelInput[]);
+  const turmaLabelsWithProfessor = buildTurmaLabelMap(
+    (turmas ?? []) as TurmaLabelInput[],
+    { includeProfessor: true },
+  );
+
+  function turmaLabel(
+    turma: AulaView["turma"] | TurmaLabelInput | null | undefined,
+    options: { includeProfessor?: boolean } = {},
+  ) {
+    if (!turma) {
+      return "Turma";
+    }
+
+    const labelMap = options.includeProfessor ? turmaLabelsWithProfessor : turmaBaseLabels;
+    return (
+      labelMap.get(turma.id_turma) ??
+      buildTurmaBaseLabel(turma, { includeProfessor: options.includeProfessor })
+    );
+  }
 
   const aulas = (aulasResponse.aulas ?? []).filter((aula) => {
     if (selectedTurma && aula.turma?.id_turma !== selectedTurma) {
@@ -216,6 +243,14 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
   const monthNavState = { turma: params.turma, lab: params.lab, q: params.q };
   const prevHref = buildMonthHref(monthWindow.prevMonth, monthNavState);
   const nextHref = buildMonthHref(monthWindow.nextMonth, monthNavState);
+  const exportQuery = new URLSearchParams();
+  exportQuery.set("mes", monthKey);
+  if (params.turma) exportQuery.set("turma", params.turma);
+  if (params.lab) exportQuery.set("lab", params.lab);
+  if (params.q) exportQuery.set("q", params.q);
+  const exportPdfHref = `/api/reports/aulas/monthly/pdf?${exportQuery.toString()}`;
+  const exportPdfDownloadHref = `${exportPdfHref}&download=1`;
+  const exportExcelHref = `/api/reports/aulas/monthly/excel?${exportQuery.toString()}`;
 
   const mergedMessage = [params.message, aulasResponse.warning].filter(Boolean).join(" ");
   const mergedError = params.error ?? aulasResponse.error ?? undefined;
@@ -279,7 +314,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
               <option value="">Todas</option>
               {turmas?.map((turma) => (
                 <option key={turma.id_turma} value={turma.id_turma}>
-                  #{turma.id_turma} - {turma.codigo_turma} | {turma.disciplina?.nome ?? "Sem disciplina"}
+                  {turmaLabel(turma)}
                 </option>
               ))}
             </select>
@@ -310,7 +345,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
         </form>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
+      <div className="grid gap-6 xl:grid-cols-[0.7fr_1.3fr] 2xl:grid-cols-[0.62fr_1.38fr]">
         <Card className="p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Nova aula</h2>
           <form action={createAula} className="mt-4 space-y-3">
@@ -324,13 +359,9 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                 Selecione a turma
               </option>
               {turmas?.map((turma) => {
-                const disciplinaNome = turma.disciplina?.nome ?? "Sem disciplina";
-                const professorNome =
-                  turma.turma_professor?.[0]?.professor?.nome ?? "Sem professor";
-
                 return (
                   <option key={turma.id_turma} value={turma.id_turma}>
-                    #{turma.id_turma} - {turma.codigo_turma} | {disciplinaNome} | {professorNome}
+                    {turmaLabel(turma, { includeProfessor: true })}
                   </option>
                 );
               })}
@@ -408,6 +439,18 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Agenda mensal</h2>
             <div className="flex items-center gap-2">
+              <a
+                href={exportPdfDownloadHref}
+                className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)]"
+              >
+                PDF
+              </a>
+              <a
+                href={exportExcelHref}
+                className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)]"
+              >
+                Excel
+              </a>
               <Link
                 href={prevHref}
                 className="rounded-full border border-[color:var(--color-border)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)]"
@@ -465,7 +508,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                               <div className="flex items-start justify-between gap-2">
                                 <p className="text-sm font-semibold text-[color:var(--color-fg)]">
                                   {aula.inicio_aula.slice(0, 5)}-{aula.fim_aula.slice(0, 5)} |{" "}
-                                  {aula.turma?.codigo_turma ?? "Turma"}
+                                  {turmaLabel(aula.turma)}
                                 </p>
                                 <span
                                   className="h-3 w-3 shrink-0 rounded-full border border-black/10"
@@ -490,7 +533,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
           </div>
 
           <div className="mt-4 hidden overflow-x-auto md:block">
-            <div className="min-w-[760px]">
+            <div className="min-w-[900px]">
               <div className="grid grid-cols-7 gap-2">
                 {weekDays.map((day) => (
                   <div
@@ -522,7 +565,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                   return (
                     <div
                       key={dateKey}
-                      className="min-h-28 rounded-lg border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-2"
+                      className="min-h-[8.75rem] rounded-lg border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-2"
                     >
                       <div className="mb-2 flex items-center justify-between">
                         <span
@@ -545,14 +588,16 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                             <Link
                               key={aula.id_aula}
                               href={`/dashboard/aulas/${aula.id_aula}?mes=${monthKey}`}
-                              className="block rounded-md border px-2 py-1 text-xs font-medium transition hover:opacity-85"
+                              className="block rounded-md border px-2 py-1 text-[11px] font-medium leading-snug whitespace-normal break-words transition hover:opacity-90"
                               style={{
                                 borderColor: `${aula.cor_hex}66`,
                                 backgroundColor: `${aula.cor_hex}1F`,
                                 color: aula.cor_hex,
                               }}
+                              title={`${aula.inicio_aula.slice(0, 5)} ${turmaLabel(aula.turma)}`}
                             >
-                              {aula.inicio_aula.slice(0, 5)} {aula.turma?.codigo_turma ?? "Turma"}
+                              <span className="font-semibold">{aula.inicio_aula.slice(0, 5)}</span>{" "}
+                              <span>{turmaLabel(aula.turma)}</span>
                             </Link>
                           ))
                         ) : (
@@ -585,10 +630,6 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
           <>
             <div className="mt-4 space-y-3 md:hidden">
               {aulas.map((aula) => {
-                const disciplinaNome = aula.turma?.disciplina?.nome ?? "Sem disciplina";
-                const professorNome =
-                  aula.turma?.turma_professor?.[0]?.professor?.nome ?? "Sem professor";
-
                 return (
                   <div
                     key={aula.id_aula}
@@ -601,8 +642,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                           {aula.fim_aula.slice(0, 5)}
                         </p>
                         <p className="mt-1 text-xs text-[color:var(--color-muted)]">
-                          #{aula.turma?.id_turma} - {aula.turma?.codigo_turma} | {disciplinaNome} |{" "}
-                          {professorNome}
+                          {turmaLabel(aula.turma, { includeProfessor: true })}
                         </p>
                         <p className="mt-1 text-xs text-[color:var(--color-muted)]">
                           {aula.laboratorio?.nome_lab ?? "-"}
@@ -665,7 +705,6 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                 </thead>
                 <tbody>
                   {aulas.map((aula) => {
-                    const disciplinaNome = aula.turma?.disciplina?.nome ?? "Sem disciplina";
                     const professorNome =
                       aula.turma?.turma_professor?.[0]?.professor?.nome ?? "Sem professor";
 
@@ -679,9 +718,9 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                           {aula.fim_aula.slice(0, 5)}
                         </td>
                         <td className="px-2 py-3">
-                          #{aula.turma?.id_turma} - {aula.turma?.codigo_turma}
+                          {turmaLabel(aula.turma)}
                           <p className="text-xs text-[color:var(--color-muted)]">
-                            {disciplinaNome} | {professorNome}
+                            {professorNome}
                           </p>
                         </td>
                         <td className="px-2 py-3">{aula.laboratorio?.nome_lab ?? "-"}</td>

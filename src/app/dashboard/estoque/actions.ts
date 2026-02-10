@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 
-import { requireAdmin, requireTecnico } from "@/lib/auth";
+import { requireTecnico } from "@/lib/auth";
 import {
   asNonEmptyString,
   asOptionalString,
@@ -97,7 +97,7 @@ async function ensureItemAllowsStockMovement(
 }
 
 export async function createItemEstoque(formData: FormData) {
-  await requireAdmin();
+  await requireTecnico();
 
   const nomeItem = asNonEmptyString(formData.get("nome_item"));
   const unidadeMedida = asNonEmptyString(formData.get("unidade_medida"));

@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
-import { requireAdmin } from "@/lib/auth";
+import { requireTecnico } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { createDisciplina, deleteDisciplina } from "./actions";
@@ -25,7 +25,7 @@ interface DisciplinasPageProps {
 export default async function DisciplinasPage({
   searchParams,
 }: DisciplinasPageProps) {
-  await requireAdmin();
+  await requireTecnico();
   const params = await searchParams;
   const supabase = await createSupabaseServerClient();
   const query = String(params.q ?? "").trim();

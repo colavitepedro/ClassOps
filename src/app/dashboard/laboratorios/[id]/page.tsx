@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { requireTecnico } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { buildTecnicoLabelMap } from "@/lib/tecnico-label";
 
 import { updateLaboratorio } from "../actions";
 
@@ -46,6 +47,7 @@ export default async function EditLaboratorioPage({
       : Promise.resolve({ data: [] as Array<{ id_tec: number; nome_tec: string }> }),
   ]);
   const tecnicos = tecnicosResult.data ?? [];
+  const tecnicoLabelMap = buildTecnicoLabelMap(tecnicos);
 
   if (!laboratorio) {
     notFound();
@@ -89,7 +91,7 @@ export default async function EditLaboratorioPage({
               <option value="">Sem técnico responsável</option>
               {tecnicos.map((tecnico) => (
                 <option key={tecnico.id_tec} value={tecnico.id_tec}>
-                  {tecnico.nome_tec}
+                  {tecnicoLabelMap.get(tecnico.id_tec) ?? tecnico.nome_tec}
                 </option>
               ))}
             </select>

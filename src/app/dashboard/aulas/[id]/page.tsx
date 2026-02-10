@@ -8,6 +8,7 @@ import { Icons } from "@/components/ui/icons";
 import { requireTecnico } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { buildTurmaBaseLabel } from "@/lib/turma-label";
 
 import { deleteAula } from "../actions";
 
@@ -172,7 +173,7 @@ export default async function AulaDetailsPage({ params, searchParams }: AulaDeta
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <h1 className="text-2xl font-semibold text-[color:var(--color-fg)]">
-                {turma?.codigo_turma ?? "Turma"}
+                {turma ? buildTurmaBaseLabel(turma) : "Turma"}
               </h1>
               <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${tag.className}`}>
                 {tag.label}
@@ -247,13 +248,10 @@ export default async function AulaDetailsPage({ params, searchParams }: AulaDeta
             <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">Turma</p>
               <p className="mt-2 text-sm font-semibold text-[color:var(--color-fg)]">
-                #{turma?.id_turma ?? "-"} {turma?.codigo_turma ?? "-"}
+                {turma ? buildTurmaBaseLabel(turma) : "-"}
               </p>
               <p className="mt-1 text-xs text-[color:var(--color-muted)]">
-                {disciplinaNome} | {cursoNome}
-              </p>
-              <p className="mt-1 text-xs text-[color:var(--color-muted)]">
-                {turma?.ano ?? "-"} / {turma?.semestre_letivo ?? "-"} {turma?.turno ? `| ${turma.turno}` : ""}
+                Curso: {cursoNome}
               </p>
             </div>
 

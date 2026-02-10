@@ -33,15 +33,7 @@ export function AdminSidebar({ tecnicoNome, isAdmin }: AdminSidebarProps) {
   const pathname = usePathname();
   const navItems = isAdmin
     ? dashboardNavItems
-    : dashboardNavItems.filter((item) =>
-        [
-          "/dashboard",
-          "/dashboard/laboratorios",
-          "/dashboard/aulas",
-          "/dashboard/estoque",
-          "/dashboard/perfil",
-        ].includes(item.href),
-      );
+    : dashboardNavItems.filter((item) => item.href !== "/dashboard/tecnicos");
 
   return (
     <aside
