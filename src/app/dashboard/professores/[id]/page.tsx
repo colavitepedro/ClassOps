@@ -52,8 +52,9 @@ export default async function EditProfessorPage({
       <div className="space-y-2">
         <Link
           href="/dashboard/professores"
-          className="text-sm text-[color:var(--color-muted)] hover:underline"
+          className="inline-flex items-center gap-2 text-sm text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)] hover:underline"
         >
+          <Icons.arrowLeft aria-hidden="true" className="h-4 w-4" />
           Voltar para professores
         </Link>
         <h1 className="text-2xl font-semibold text-[color:var(--color-fg)]">
@@ -73,14 +74,16 @@ export default async function EditProfessorPage({
           className="space-y-3"
         >
           <input type="hidden" name="id_prof" value={professor.id_prof} />
-          <Input name="nome" defaultValue={professor.nome} required />
+          <Input aria-label="Nome do professor" name="nome" defaultValue={professor.nome} required />
           <Input
+            aria-label="E-mail (opcional)"
             name="email"
             type="email"
             defaultValue={professor.email ?? ""}
             placeholder="email@instituicao.com (opcional)"
           />
           <textarea
+            aria-label="Telefones (opcional)"
             name="telefones"
             defaultValue={phonesText}
             className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"

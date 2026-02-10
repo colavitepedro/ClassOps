@@ -22,6 +22,14 @@ function resolveTitle(pathname: string) {
   return match?.label ?? "Painel";
 }
 
+function toggleDashboardCheckbox(id: string) {
+  const el = document.getElementById(id) as HTMLInputElement | null;
+  if (!el) {
+    return;
+  }
+  el.checked = !el.checked;
+}
+
 export function AdminTopbar({ user, tecnicoNome, isAdmin }: AdminTopbarProps) {
   const pathname = usePathname();
   const title = resolveTitle(pathname);
@@ -39,28 +47,30 @@ export function AdminTopbar({ user, tecnicoNome, isAdmin }: AdminTopbarProps) {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-start gap-3">
           <div className="flex flex-col gap-2">
-            <label
-              htmlFor="dashboard-drawer"
+            <button
+              type="button"
+              onClick={() => toggleDashboardCheckbox("dashboard-drawer")}
               className="inline-flex h-11 w-11 items-center justify-center rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-fg)] shadow-sm transition hover:border-[color:var(--color-fg)] lg:hidden"
               title="Abrir menu"
               aria-label="Abrir menu"
             >
               <Icons.menu aria-hidden="true" className="h-5 w-5" />
-            </label>
+            </button>
 
-            <label
-              htmlFor="dashboard-collapse"
+            <button
+              type="button"
+              onClick={() => toggleDashboardCheckbox("dashboard-collapse")}
               className="hidden h-11 w-11 items-center justify-center rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-fg)] shadow-sm transition hover:border-[color:var(--color-fg)] lg:inline-flex"
               title="Recolher/expandir sidebar"
               aria-label="Recolher/expandir sidebar"
             >
               <Icons.sidebarCollapse aria-hidden="true" className="h-5 w-5" />
-            </label>
+            </button>
           </div>
 
           <div className="space-y-1">
             <p className="text-sm text-[color:var(--color-muted)]">{formatted}</p>
-            <h1 className="text-lg font-semibold text-[color:var(--color-fg)]">{title}</h1>
+            <p className="text-lg font-semibold text-[color:var(--color-fg)]">{title}</p>
           </div>
         </div>
 

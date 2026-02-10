@@ -37,6 +37,7 @@ export function AdminSidebar({ tecnicoNome, isAdmin }: AdminSidebarProps) {
 
   return (
     <aside
+      aria-label="Menu do painel"
       className={cn(
         "fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col border-r border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-5 py-6 shadow-[0_20px_50px_rgba(0,0,0,0.18)] transition-[transform,width,padding] duration-200 ease-out",
         "peer-checked/drawer:translate-x-0 lg:translate-x-0 lg:w-72 lg:px-6",
@@ -57,7 +58,10 @@ export function AdminSidebar({ tecnicoNome, isAdmin }: AdminSidebarProps) {
         </div>
       </div>
 
-      <nav className="mt-8 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
+      <nav
+        aria-label="Navegação principal"
+        className="mt-8 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1"
+      >
         {navItems.map((item) => {
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           const Icon = Icons[item.icon];
@@ -68,6 +72,7 @@ export function AdminSidebar({ tecnicoNome, isAdmin }: AdminSidebarProps) {
               href={item.href}
               onClick={closeMobileDrawer}
               title={item.label}
+              aria-current={active ? "page" : undefined}
               className={cn(
                 "sidebar-nav-item group flex items-center justify-between rounded-[var(--radius-lg)] border px-4 py-3 text-sm font-medium transition",
                 active

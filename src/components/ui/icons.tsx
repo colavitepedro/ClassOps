@@ -108,6 +108,15 @@ export function IconPlus(props: IconProps) {
   );
 }
 
+export function IconArrowLeft(props: IconProps) {
+  return (
+    <svg {...baseIconProps(props)}>
+      <path d="M19 12H5" />
+      <path d="M12 19l-7-7 7-7" />
+    </svg>
+  );
+}
+
 export function IconFilter(props: IconProps) {
   return (
     <svg {...baseIconProps(props)}>
@@ -231,6 +240,7 @@ export const Icons = {
   flask: IconFlask,
   user: IconUser,
   plus: IconPlus,
+  arrowLeft: IconArrowLeft,
   filter: IconFilter,
   search: IconSearch,
   pencil: IconPencil,

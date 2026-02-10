@@ -49,8 +49,9 @@ export default async function EditDisciplinaPage({
       <div className="space-y-2">
         <Link
           href="/dashboard/disciplinas"
-          className="text-sm text-[color:var(--color-muted)] hover:underline"
+          className="inline-flex items-center gap-2 text-sm text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)] hover:underline"
         >
+          <Icons.arrowLeft aria-hidden="true" className="h-4 w-4" />
           Voltar para disciplinas
         </Link>
         <h1 className="text-2xl font-semibold text-[color:var(--color-fg)]">
@@ -74,8 +75,14 @@ export default async function EditDisciplinaPage({
             name="id_disciplina"
             value={disciplina.id_disciplina}
           />
-          <Input name="nome" defaultValue={disciplina.nome} required />
+          <Input
+            aria-label="Nome da disciplina"
+            name="nome"
+            defaultValue={disciplina.nome}
+            required
+          />
           <textarea
+            aria-label="Observações"
             name="observacoes"
             defaultValue={disciplina.observacoes ?? ""}
             className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"

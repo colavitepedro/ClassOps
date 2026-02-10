@@ -58,8 +58,9 @@ export default async function EditLaboratorioPage({
       <div className="space-y-2">
         <Link
           href="/dashboard/laboratorios"
-          className="text-sm text-[color:var(--color-muted)] hover:underline"
+          className="inline-flex items-center gap-2 text-sm text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)] hover:underline"
         >
+          <Icons.arrowLeft aria-hidden="true" className="h-4 w-4" />
           Voltar para laboratórios
         </Link>
         <h1 className="text-2xl font-semibold text-[color:var(--color-fg)]">
@@ -79,12 +80,26 @@ export default async function EditLaboratorioPage({
           className="space-y-3"
         >
           <input type="hidden" name="id_lab" value={laboratorio.id_lab} />
-          <Input name="nome_lab" defaultValue={laboratorio.nome_lab} required />
-          <Input name="local_lab" defaultValue={laboratorio.local_lab ?? ""} />
-          <Input name="ramal_lab" defaultValue={laboratorio.ramal_lab ?? ""} />
+          <Input
+            aria-label="Nome do laboratório"
+            name="nome_lab"
+            defaultValue={laboratorio.nome_lab}
+            required
+          />
+          <Input
+            aria-label="Local (opcional)"
+            name="local_lab"
+            defaultValue={laboratorio.local_lab ?? ""}
+          />
+          <Input
+            aria-label="Ramal (opcional)"
+            name="ramal_lab"
+            defaultValue={laboratorio.ramal_lab ?? ""}
+          />
           {isAdmin ? (
             <select
               name="id_tec_responsavel"
+              aria-label="Técnico responsável"
               className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
               defaultValue={laboratorio.id_tec_responsavel ?? ""}
             >

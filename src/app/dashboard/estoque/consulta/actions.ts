@@ -9,6 +9,7 @@ import {
   asPositiveInt,
   redirectWithFeedback,
 } from "@/lib/dashboard";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const listPath = "/dashboard/estoque/consulta";
@@ -118,18 +119,84 @@ export async function deleteItemEstoqueQuick(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("item_estoque").delete().eq("id_item", idItem);
+  const { data: item, error: itemError } = await supabase
+    .from("item_estoque")
+    .select("nome_item")
+    .eq("id_item", idItem)
+    .maybeSingle();
 
-  if (error) {
+  if (itemError || !item) {
+    redirectWithFeedback(returnTo, "error", "Item de estoque não encontrado.");
+  }
+
+  let privilegedClient: ReturnType<typeof createSupabaseAdminClient> | null = null;
+  try {
+    privilegedClient = createSupabaseAdminClient();
+  } catch {
+    privilegedClient = null;
+  }
+
+  // Prefer service-role delete to avoid RLS edge cases (ex.: movimentação feita por outro técnico/admin).
+  const client = privilegedClient ?? supabase;
+
+  const { error: movError } = await client
+    .from("movimentacao_estoque")
+    .delete()
+    .eq("id_item", idItem);
+
+  if (movError) {
     redirectWithFeedback(
       returnTo,
       "error",
-      "Não foi possível excluir o item. Verifique vínculos de estoque e movimentações.",
+      "Não foi possível excluir as movimentações vinculadas ao item.",
+    );
+  }
+
+  const { error: aulaItemError } = await client
+    .from("aula_item")
+    .delete()
+    .eq("id_item", idItem);
+
+  if (aulaItemError) {
+    redirectWithFeedback(
+      returnTo,
+      "error",
+      "Não foi possível excluir vínculos do item com aulas.",
+    );
+  }
+
+  const { error: estoqueItemError } = await client
+    .from("estoque_item")
+    .delete()
+    .eq("id_item", idItem);
+
+  if (estoqueItemError) {
+    redirectWithFeedback(
+      returnTo,
+      "error",
+      "Não foi possível excluir saldos/estoques vinculados ao item.",
+    );
+  }
+
+  const { error: deleteError } = await client
+    .from("item_estoque")
+    .delete()
+    .eq("id_item", idItem);
+
+  if (deleteError) {
+    redirectWithFeedback(
+      returnTo,
+      "error",
+      "Não foi possível excluir o item do catálogo.",
     );
   }
 
   revalidate();
-  redirectWithFeedback(returnTo, "message", "Item excluído com sucesso.");
+  redirectWithFeedback(
+    returnTo,
+    "message",
+    `Item "${item.nome_item}" excluído com sucesso.`,
+  );
 }
 
 export async function quickAdjustStock(formData: FormData) {

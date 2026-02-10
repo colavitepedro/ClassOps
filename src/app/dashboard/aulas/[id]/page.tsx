@@ -163,7 +163,11 @@ export default async function AulaDetailsPage({ params, searchParams }: AulaDeta
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <Link href={backHref} className="text-sm text-[color:var(--color-muted)] hover:underline">
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-2 text-sm text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)] hover:underline"
+        >
+          <Icons.arrowLeft aria-hidden="true" className="h-4 w-4" />
           Voltar para agenda
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-3">

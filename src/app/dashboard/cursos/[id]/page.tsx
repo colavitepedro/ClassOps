@@ -49,8 +49,9 @@ export default async function EditCursoPage({
       <div className="space-y-2">
         <Link
           href="/dashboard/cursos"
-          className="text-sm text-[color:var(--color-muted)] hover:underline"
+          className="inline-flex items-center gap-2 text-sm text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)] hover:underline"
         >
+          <Icons.arrowLeft aria-hidden="true" className="h-4 w-4" />
           Voltar para cursos
         </Link>
         <h1 className="text-2xl font-semibold text-[color:var(--color-fg)]">
@@ -70,8 +71,8 @@ export default async function EditCursoPage({
           className="space-y-3"
         >
           <input type="hidden" name="id_curso" value={curso.id_curso} />
-          <Input name="nome" defaultValue={curso.nome} required />
-          <Input name="cor_hex" defaultValue={curso.cor_hex ?? ""} />
+          <Input aria-label="Nome do curso" name="nome" defaultValue={curso.nome} required />
+          <Input aria-label="Cor (hex)" name="cor_hex" defaultValue={curso.cor_hex ?? ""} />
           <Button type="submit" className="w-full">
             <Icons.check aria-hidden="true" className="h-5 w-5" />
             Salvar alterações

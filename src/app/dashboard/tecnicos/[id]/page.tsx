@@ -49,8 +49,9 @@ export default async function EditTecnicoPage({
       <div className="space-y-2">
         <Link
           href="/dashboard/tecnicos"
-          className="text-sm text-[color:var(--color-muted)] hover:underline"
+          className="inline-flex items-center gap-2 text-sm text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)] hover:underline"
         >
+          <Icons.arrowLeft aria-hidden="true" className="h-4 w-4" />
           Voltar para técnicos
         </Link>
         <h1 className="text-2xl font-semibold text-[color:var(--color-fg)]">
@@ -70,7 +71,12 @@ export default async function EditTecnicoPage({
           className="space-y-3"
         >
           <input type="hidden" name="id_tec" value={tecnico.id_tec} />
-          <Input name="nome_tec" defaultValue={tecnico.nome_tec} required />
+          <Input
+            aria-label="Nome do técnico"
+            name="nome_tec"
+            defaultValue={tecnico.nome_tec}
+            required
+          />
           <Input
             defaultValue={tecnico.tecnico_email?.[0]?.email ?? ""}
             disabled

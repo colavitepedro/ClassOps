@@ -149,6 +149,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         description="Controle entradas, saídas e ajustes com saldo automático por laboratório."
         createHref="/dashboard/estoque/consulta"
         createLabel="Consultar estoque"
+        createIcon="search"
       />
       <FeedbackBanner error={params.error} message={params.message} />
 

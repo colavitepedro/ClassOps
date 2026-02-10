@@ -66,7 +66,11 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <Link href={backHref} className="text-sm text-[color:var(--color-muted)] hover:underline">
+        <Link
+          href={backHref}
+          className="inline-flex items-center gap-2 text-sm text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)] hover:underline"
+        >
+          <Icons.arrowLeft aria-hidden="true" className="h-4 w-4" />
           Voltar
         </Link>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -95,6 +99,7 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
           <input type="hidden" name="id_aula" value={aula.id_aula} />
           <select
             name="id_turma"
+            aria-label="Turma"
             className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
             defaultValue={aula.id_turma}
             required
@@ -108,6 +113,7 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
           </select>
           <select
             name="id_lab"
+            aria-label="Laboratório"
             className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
             defaultValue={aula.id_lab}
             required
@@ -121,6 +127,7 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
           <input
             type="date"
             name="data_aula"
+            aria-label="Data"
             defaultValue={aula.data_aula}
             className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
             required
@@ -129,6 +136,7 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
             <input
               type="time"
               name="inicio_aula"
+              aria-label="Início"
               defaultValue={aula.inicio_aula}
               className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
               required
@@ -136,6 +144,7 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
             <input
               type="time"
               name="fim_aula"
+              aria-label="Fim"
               defaultValue={aula.fim_aula}
               className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
               required
@@ -163,6 +172,7 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
 
           <textarea
             name="observacoes"
+            aria-label="Observações da aula"
             defaultValue={aula.observacoes ?? ""}
             className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
             placeholder="Observações da aula"

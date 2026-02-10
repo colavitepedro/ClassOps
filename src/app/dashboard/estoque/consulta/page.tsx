@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 
 import { CrudPageHeader } from "@/components/crud/CrudPageHeader";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
+import { LinkButton } from "@/components/ui/link-button";
 import { requireTecnico } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -27,6 +29,7 @@ type SearchParams = Promise<{
   id_lab?: string;
   saldo?: string;
   ordem?: string;
+  page?: string;
 }>;
 
 interface EstoqueConsultaPageProps {
@@ -78,6 +81,14 @@ function parseOrdem(value: string | undefined) {
   return "nome" as const;
 }
 
+function parsePage(value: string | undefined) {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 1) {
+    return 1;
+  }
+  return parsed;
+}
+
 function itemTypeTag(tipo: "A" | "B" | "C") {
   if (tipo === "A") {
     return {
@@ -116,107 +127,123 @@ export default async function EstoqueConsultaPage({
   const supabase = await createSupabaseServerClient();
 
   const termo = (params.q ?? "").trim();
-  const termoLower = termo.toLowerCase();
   const tipo = parseTipo(params.tipo);
   const idLab = parseIdLab(params.id_lab);
   const somenteComSaldo = params.saldo === "1";
   const ordem = parseOrdem(params.ordem);
+  const pageSize = 30;
+  const page = parsePage(params.page);
+  const rangeFrom = (page - 1) * pageSize;
+  const rangeTo = rangeFrom + pageSize - 1;
 
-  const [{ data: laboratorios }, { data: rowsRaw }] = await Promise.all([
-    supabase.from("laboratorio").select("id_lab, nome_lab").order("nome_lab"),
-    supabase
-      .from("estoque_item")
-      .select(
-        "id_estoque, id_item, quantidade_atual, estoque:id_estoque(id_lab,laboratorio:id_lab(nome_lab)), item:id_item(id_item,nome_item,unidade_medida,tipo_controle)",
-      )
-      .order("id_item", { ascending: true }),
-  ]);
-
-  const rows = (rowsRaw ?? []) as StockRow[];
-
-  let filtered = rows.filter((row) => {
-    const nomeItem = row.item?.nome_item ?? "";
-    const nomeLab = row.estoque?.laboratorio?.nome_lab ?? "";
-    const tipoItem = row.item?.tipo_controle ?? "C";
-    const quantidade = Number(row.quantidade_atual ?? 0);
-    const rowLabId = row.estoque?.id_lab ?? 0;
-
-    if (termoLower) {
-      const match =
-        nomeItem.toLowerCase().includes(termoLower) ||
-        nomeLab.toLowerCase().includes(termoLower);
-      if (!match) {
-        return false;
-      }
-    }
-
-    if (tipo !== "all" && tipoItem !== tipo) {
-      return false;
-    }
-
-    if (idLab && rowLabId !== idLab) {
-      return false;
-    }
-
-    if (somenteComSaldo && quantidade <= 0) {
-      return false;
-    }
-
-    return true;
-  });
-
-  filtered = filtered.sort((a, b) => {
-    if (ordem === "saldo_desc") {
-      return Number(b.quantidade_atual ?? 0) - Number(a.quantidade_atual ?? 0);
-    }
-
-    if (ordem === "saldo_asc") {
-      return Number(a.quantidade_atual ?? 0) - Number(b.quantidade_atual ?? 0);
-    }
-
-    return (a.item?.nome_item ?? "").localeCompare(b.item?.nome_item ?? "", "pt-BR");
-  });
-
-  const saldoFiltrado = filtered.reduce(
-    (acc, row) => acc + Number(row.quantidade_atual ?? 0),
-    0,
-  );
-  const itensUnicos = new Set(filtered.map((row) => row.id_item)).size;
-  const equipamentosNoFiltro = filtered.filter(
-    (row) => (row.item?.tipo_controle ?? "C") === "A",
-  ).length;
-  const labsNoFiltro = new Set(
-    filtered.map((row) => row.estoque?.id_lab).filter(Boolean),
-  ).size;
-
-  const returnParams = new URLSearchParams();
+  const baseParams = new URLSearchParams();
   if (termo) {
-    returnParams.set("q", termo);
+    baseParams.set("q", termo);
   }
   if (tipo !== "all") {
-    returnParams.set("tipo", tipo);
+    baseParams.set("tipo", tipo);
   }
   if (idLab) {
-    returnParams.set("id_lab", String(idLab));
+    baseParams.set("id_lab", String(idLab));
   }
   if (somenteComSaldo) {
-    returnParams.set("saldo", "1");
+    baseParams.set("saldo", "1");
   }
   if (ordem !== "nome") {
-    returnParams.set("ordem", ordem);
+    baseParams.set("ordem", ordem);
+  }
+
+  const returnParams = new URLSearchParams(baseParams);
+  if (page > 1) {
+    returnParams.set("page", String(page));
   }
   const returnTo =
     returnParams.size > 0 ? `${listPath}?${returnParams.toString()}` : listPath;
+
+  let stockRequest = supabase
+    .from("estoque_item")
+    .select(
+      "id_estoque, id_item, quantidade_atual, estoque:id_estoque(id_lab,laboratorio:id_lab(nome_lab)), item:id_item(id_item,nome_item,unidade_medida,tipo_controle)",
+      { count: "exact" },
+    );
+
+  if (termo) {
+    stockRequest = stockRequest.ilike("item.nome_item", `%${termo}%`);
+  }
+
+  if (tipo !== "all") {
+    stockRequest = stockRequest.eq("item.tipo_controle", tipo);
+  }
+
+  if (idLab) {
+    stockRequest = stockRequest.eq("estoque.id_lab", idLab);
+  }
+
+  if (somenteComSaldo) {
+    stockRequest = stockRequest.gt("quantidade_atual", 0);
+  }
+
+  if (ordem === "saldo_desc") {
+    stockRequest = stockRequest.order("quantidade_atual", { ascending: false });
+  } else if (ordem === "saldo_asc") {
+    stockRequest = stockRequest.order("quantidade_atual", { ascending: true });
+  } else {
+    stockRequest = stockRequest
+      .order("nome_item", { ascending: true, foreignTable: "item" })
+      .order("id_item", { ascending: true });
+  }
+
+  stockRequest = stockRequest.range(rangeFrom, rangeTo);
+
+  const [{ data: laboratorios }, stockResponse] = await Promise.all([
+    supabase.from("laboratorio").select("id_lab, nome_lab").order("nome_lab"),
+    stockRequest,
+  ]);
+
+  const rows = (stockResponse.data ?? []) as StockRow[];
+  const queryError = stockResponse.error?.message ?? null;
+  const totalCount = stockResponse.count ?? rows.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+
+  if (page > totalPages && totalCount > 0) {
+    const redirectParams = new URLSearchParams(baseParams);
+    if (totalPages > 1) {
+      redirectParams.set("page", String(totalPages));
+    }
+    const redirectTo =
+      redirectParams.size > 0 ? `${listPath}?${redirectParams.toString()}` : listPath;
+    redirect(redirectTo);
+  }
+
+  const saldoPagina = rows.reduce(
+    (acc, row) => acc + Number(row.quantidade_atual ?? 0),
+    0,
+  );
+  const itensUnicosPagina = new Set(rows.map((row) => row.id_item)).size;
+  const equipamentosNaPagina = rows.filter(
+    (row) => (row.item?.tipo_controle ?? "C") === "A",
+  ).length;
+  const labsNaPagina = new Set(
+    rows.map((row) => row.estoque?.id_lab).filter(Boolean),
+  ).size;
+
+  function pageHref(targetPage: number) {
+    const pageParams = new URLSearchParams(baseParams);
+    if (targetPage > 1) {
+      pageParams.set("page", String(targetPage));
+    }
+    return pageParams.size > 0 ? `${listPath}?${pageParams.toString()}` : listPath;
+  }
 
   return (
     <div className="space-y-6">
       <CrudPageHeader
         title="Consulta de estoque"
         description="Filtre itens por laboratório, tipo e saldo. Faça edições rápidas e ajustes sem sair da lista."
-        createHref="/dashboard/estoque"
-        createLabel="Voltar ao painel de estoque"
+        backHref="/dashboard/estoque"
+        backLabel="Voltar ao painel de estoque"
       />
-      <FeedbackBanner error={params.error} message={params.message} />
+      <FeedbackBanner error={params.error ?? queryError ?? undefined} message={params.message} />
 
       <Card className="overflow-hidden p-0">
         <div className="bg-gradient-to-r from-black via-neutral-900 to-neutral-800 px-5 py-4 text-white sm:px-6">
@@ -232,7 +259,7 @@ export default async function EstoqueConsultaPage({
             className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6"
           >
             <div className="sm:col-span-2 xl:col-span-2">
-              <Input name="q" defaultValue={termo} placeholder="Buscar item ou laboratório" />
+              <Input name="q" defaultValue={termo} placeholder="Buscar item" />
             </div>
 
             <select
@@ -298,21 +325,21 @@ export default async function EstoqueConsultaPage({
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <MetricCard
-          title="Registros filtrados"
-          value={String(filtered.length)}
-          hint="Linhas na consulta"
+          title="Registros encontrados"
+          value={String(totalCount)}
+          hint={`Página ${page} de ${totalPages}`}
           emphasis="info"
         />
         <MetricCard
-          title="Itens únicos"
-          value={String(itensUnicos)}
-          hint="Produtos diferentes"
+          title="Itens únicos (página)"
+          value={String(itensUnicosPagina)}
+          hint="Produtos nesta página"
           emphasis="violet"
         />
         <MetricCard
-          title="Saldo no filtro"
-          value={formatNumber(saldoFiltrado)}
-          hint={`${labsNoFiltro} laboratório(s) | ${equipamentosNoFiltro} equipamento(s)`}
+          title="Saldo (página)"
+          value={formatNumber(saldoPagina)}
+          hint={`${labsNaPagina} laboratório(s) | ${equipamentosNaPagina} equipamento(s)`}
           emphasis="success"
         />
       </section>
@@ -323,13 +350,13 @@ export default async function EstoqueConsultaPage({
             Resultado da consulta
           </h2>
           <span className="text-sm text-[color:var(--color-muted)]">
-            {filtered.length} registro(s)
+            Mostrando {rows.length} de {totalCount}
           </span>
         </div>
 
-        {filtered.length > 0 ? (
+        {rows.length > 0 ? (
           <div className="mt-4 grid gap-3">
-            {filtered.map((row) => {
+            {rows.map((row) => {
               const tipoControle = row.item?.tipo_controle ?? "C";
               const tipo = itemTypeTag(tipoControle);
               const quantidade = Number(row.quantidade_atual ?? 0);
@@ -397,8 +424,18 @@ export default async function EstoqueConsultaPage({
                       >
                         <input type="hidden" name="id_item" value={row.id_item} />
                         <input type="hidden" name="return_to" value={returnTo} />
-                        <Input name="nome_item" defaultValue={itemNome} required />
-                        <Input name="unidade_medida" defaultValue={itemUnidade} required />
+                        <Input
+                          aria-label="Nome do item"
+                          name="nome_item"
+                          defaultValue={itemNome}
+                          required
+                        />
+                        <Input
+                          aria-label="Unidade de medida"
+                          name="unidade_medida"
+                          defaultValue={itemUnidade}
+                          required
+                        />
                         <Button type="submit" size="sm" className="w-full">
                           Salvar item
                         </Button>
@@ -455,9 +492,9 @@ export default async function EstoqueConsultaPage({
 
                     <ConfirmActionForm
                       action={deleteItemEstoqueQuick}
-                      confirmTitle="Excluir item do catálogo?"
-                      confirmDescription="Confirme para excluir o item. A exclusão pode falhar se houver estoque/movimentações vinculadas."
-                      confirmLabel="Excluir"
+                      confirmTitle={`Excluir "${itemNome}" do catálogo?`}
+                      confirmDescription="Isso remove o item completamente: apaga saldos em todos os laboratórios, movimentações e vínculos com aulas. Esta ação não pode ser desfeita."
+                      confirmLabel="Excluir definitivamente"
                       cancelLabel="Cancelar"
                       tone="danger"
                     >
@@ -471,6 +508,65 @@ export default async function EstoqueConsultaPage({
                 </article>
               );
             })}
+
+            {totalPages > 1 ? (
+              <nav
+                aria-label="Paginação"
+                className="mt-2 flex flex-col gap-2 border-t border-[color:var(--color-border)] pt-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <p className="text-sm text-[color:var(--color-muted)]">
+                  Página <strong className="text-[color:var(--color-fg)]">{page}</strong> de{" "}
+                  <strong className="text-[color:var(--color-fg)]">{totalPages}</strong>
+                </p>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  {page === 1 ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="w-full sm:w-auto"
+                      disabled
+                    >
+                      <Icons.arrowLeft aria-hidden="true" className="h-4 w-4" />
+                      Anterior
+                    </Button>
+                  ) : (
+                    <LinkButton
+                      href={pageHref(page - 1)}
+                      variant="secondary"
+                      size="sm"
+                      className="w-full sm:w-auto"
+                    >
+                      <Icons.arrowLeft aria-hidden="true" className="h-4 w-4" />
+                      Anterior
+                    </LinkButton>
+                  )}
+
+                  {page === totalPages ? (
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="w-full sm:w-auto"
+                      disabled
+                    >
+                      Próxima
+                      <Icons.arrowLeft aria-hidden="true" className="h-4 w-4 rotate-180" />
+                    </Button>
+                  ) : (
+                    <LinkButton
+                      href={pageHref(page + 1)}
+                      variant="secondary"
+                      size="sm"
+                      className="w-full sm:w-auto"
+                    >
+                      Próxima
+                      <Icons.arrowLeft aria-hidden="true" className="h-4 w-4 rotate-180" />
+                    </LinkButton>
+                  )}
+                </div>
+              </nav>
+            ) : null}
           </div>
         ) : (
           <p className="mt-4 text-sm text-[color:var(--color-muted)]">

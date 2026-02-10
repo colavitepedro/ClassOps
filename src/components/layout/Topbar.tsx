@@ -1,6 +1,6 @@
 ﻿import Link from "next/link";
 
-import { Button } from "@/components/ui/button";
+import { buttonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 export function Topbar() {
@@ -21,10 +21,15 @@ export function Topbar() {
         </div>
         <div className="flex w-full flex-1 items-center gap-3 md:w-auto md:flex-initial">
           <Input placeholder="Buscar aulas, usuários e processos..." />
-          <Link href="/login" className="w-full md:w-auto">
-            <Button variant="ghost" className="w-full whitespace-nowrap">
-              Entrar
-            </Button>
+          <Link
+            href="/login"
+            className={buttonClassName({
+              variant: "ghost",
+              size: "md",
+              className: "w-full whitespace-nowrap md:w-auto",
+            })}
+          >
+            Entrar
           </Link>
         </div>
       </div>

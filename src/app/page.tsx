@@ -1,8 +1,7 @@
 import Image from "next/image";
-import Link from "next/link";
 
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { LinkButton } from "@/components/ui/link-button";
 
 const highlights = [
   {
@@ -74,20 +73,17 @@ export default function HomePage() {
             </div>
 
             <div className="mt-6 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
-              <Link href="/login" className="w-full sm:w-auto">
-                <Button size="lg" className="w-full sm:w-auto">
-                  Entrar
-                </Button>
-              </Link>
-              <Link href="/signup" className="w-full sm:w-auto">
-                <Button
-                  variant="secondary"
-                  size="lg"
-                  className="w-full border-white/20 bg-white/10 text-white hover:bg-white/20 sm:w-auto"
-                >
-                  Criar conta
-                </Button>
-              </Link>
+              <LinkButton href="/login" size="lg" className="w-full sm:w-auto">
+                Entrar
+              </LinkButton>
+              <LinkButton
+                href="/signup"
+                variant="secondary"
+                size="lg"
+                className="w-full border-white/20 bg-white/10 text-white hover:bg-white/20 sm:w-auto"
+              >
+                Criar conta
+              </LinkButton>
             </div>
           </div>
 
