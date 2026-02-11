@@ -102,17 +102,25 @@ async function fetchAulas(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   startDate: string,
   endDate: string,
+  options: { turmaId?: number | null; labId?: number | null } = {},
 ) {
   const selectWithColor =
     "id_aula, data_aula, inicio_aula, fim_aula, cor_hex, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(id_lab,nome_lab)";
 
-  const withColor = await supabase
+  let withColorQuery = supabase
     .from("aula")
     .select(selectWithColor)
     .gte("data_aula", startDate)
-    .lt("data_aula", endDate)
-    .order("data_aula")
-    .order("inicio_aula");
+    .lt("data_aula", endDate);
+
+  if (options.turmaId) {
+    withColorQuery = withColorQuery.eq("id_turma", options.turmaId);
+  }
+  if (options.labId) {
+    withColorQuery = withColorQuery.eq("id_lab", options.labId);
+  }
+
+  const withColor = await withColorQuery.order("data_aula").order("inicio_aula");
 
   if (!withColor.error) {
     return {
@@ -134,13 +142,20 @@ async function fetchAulas(
   const selectFallback =
     "id_aula, data_aula, inicio_aula, fim_aula, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(id_lab,nome_lab)";
 
-  const fallback = await supabase
+  let fallbackQuery = supabase
     .from("aula")
     .select(selectFallback)
     .gte("data_aula", startDate)
-    .lt("data_aula", endDate)
-    .order("data_aula")
-    .order("inicio_aula");
+    .lt("data_aula", endDate);
+
+  if (options.turmaId) {
+    fallbackQuery = fallbackQuery.eq("id_turma", options.turmaId);
+  }
+  if (options.labId) {
+    fallbackQuery = fallbackQuery.eq("id_lab", options.labId);
+  }
+
+  const fallback = await fallbackQuery.order("data_aula").order("inicio_aula");
 
   if (fallback.error) {
     return {
@@ -183,7 +198,10 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
       )
       .order("id_turma", { ascending: false }),
     supabase.from("laboratorio").select("id_lab, nome_lab").order("nome_lab"),
-    fetchAulas(supabase, monthWindow.startDate, monthWindow.endDate),
+    fetchAulas(supabase, monthWindow.startDate, monthWindow.endDate, {
+      turmaId: selectedTurma,
+      labId: selectedLab,
+    }),
   ]);
 
   const turmaBaseLabels = buildTurmaLabelMap((turmas ?? []) as TurmaLabelInput[]);
@@ -208,14 +226,6 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
   }
 
   const aulas = (aulasResponse.aulas ?? []).filter((aula) => {
-    if (selectedTurma && aula.turma?.id_turma !== selectedTurma) {
-      return false;
-    }
-
-    if (selectedLab && aula.laboratorio?.id_lab !== selectedLab) {
-      return false;
-    }
-
     if (!query) {
       return true;
     }

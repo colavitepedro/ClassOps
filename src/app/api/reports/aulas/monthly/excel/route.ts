@@ -1,5 +1,3 @@
-import ExcelJS from "exceljs";
-
 import { getCurrentTecnico } from "@/lib/auth";
 import { getMonthlyAgendaReport } from "@/lib/reports/aulas-monthly";
 
@@ -14,6 +12,9 @@ function formatDatePtBR(dateIso: string) {
 }
 
 export async function GET(request: Request) {
+  // Lazy-load heavy deps to reduce cold-start cost for other routes.
+  const ExcelJS = (await import("exceljs")).default;
+
   const session = await getCurrentTecnico();
   if (!session) {
     return new Response("Unauthorized", { status: 401 });
@@ -108,7 +109,7 @@ export async function GET(request: Request) {
         return `${start} ${aula.turma_label}${labName}`;
       });
 
-      const richText: ExcelJS.CellRichTextValue["richText"] = [
+      const richText: import("exceljs").CellRichTextValue["richText"] = [
         {
           text: `${day}\n`,
           font: { bold: true, size: 12, name: "Calibri" },

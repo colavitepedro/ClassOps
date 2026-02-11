@@ -1,6 +1,3 @@
-// Use the standalone build so built-in font metrics are bundled (no fs reads for .afm files).
-import PDFDocument from "pdfkit/js/pdfkit.standalone.js";
-
 import { getCurrentTecnico } from "@/lib/auth";
 import { getMonthlyAgendaReport } from "@/lib/reports/aulas-monthly";
 
@@ -35,6 +32,10 @@ function safeText(value: string, maxLen: number) {
 
 export async function GET(request: Request) {
   try {
+    // Lazy-load heavy deps to reduce cold-start cost for other routes.
+    // Use the standalone build so built-in font metrics are bundled (no fs reads for .afm files).
+    const { default: PDFDocument } = await import("pdfkit/js/pdfkit.standalone.js");
+
     const session = await getCurrentTecnico();
     if (!session) {
       return new Response("Sessão expirada. Faça login novamente.", { status: 401 });

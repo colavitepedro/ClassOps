@@ -77,17 +77,26 @@ async function fetchAulas(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   startDate: string,
   endDate: string,
+  options: { turmaId?: number | null; labId?: number | null } = {},
 ) {
   const selectWithColor =
     "id_aula, data_aula, inicio_aula, fim_aula, cor_hex, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(id_lab,nome_lab)";
 
-  const withColor = await supabase
+  let withColorQuery = supabase
     .from("aula")
     .select(selectWithColor)
     .gte("data_aula", startDate)
-    .lt("data_aula", endDate)
-    .order("data_aula")
-    .order("inicio_aula");
+    .lt("data_aula", endDate);
+
+  // Push the cheapest filters into SQL so we move less data over the wire.
+  if (options.turmaId) {
+    withColorQuery = withColorQuery.eq("id_turma", options.turmaId);
+  }
+  if (options.labId) {
+    withColorQuery = withColorQuery.eq("id_lab", options.labId);
+  }
+
+  const withColor = await withColorQuery.order("data_aula").order("inicio_aula");
 
   if (!withColor.error) {
     return {
@@ -108,13 +117,20 @@ async function fetchAulas(
   const selectFallback =
     "id_aula, data_aula, inicio_aula, fim_aula, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(id_lab,nome_lab)";
 
-  const fallback = await supabase
+  let fallbackQuery = supabase
     .from("aula")
     .select(selectFallback)
     .gte("data_aula", startDate)
-    .lt("data_aula", endDate)
-    .order("data_aula")
-    .order("inicio_aula");
+    .lt("data_aula", endDate);
+
+  if (options.turmaId) {
+    fallbackQuery = fallbackQuery.eq("id_turma", options.turmaId);
+  }
+  if (options.labId) {
+    fallbackQuery = fallbackQuery.eq("id_lab", options.labId);
+  }
+
+  const fallback = await fallbackQuery.order("data_aula").order("inicio_aula");
 
   if (fallback.error) {
     return {
@@ -153,16 +169,12 @@ export async function getMonthlyAgendaReport(filters: MonthlyAgendaFilters) {
   const query = normalizeQuery(filters.q);
 
   const supabase = await createSupabaseServerClient();
-  const result = await fetchAulas(supabase, monthWindow.startDate, monthWindow.endDate);
+  const result = await fetchAulas(supabase, monthWindow.startDate, monthWindow.endDate, {
+    turmaId: selectedTurma,
+    labId: selectedLab,
+  });
 
   const filtered = (result.aulas ?? []).filter((aula) => {
-    if (selectedTurma && aula.turma?.id_turma !== selectedTurma) {
-      return false;
-    }
-    if (selectedLab && aula.laboratorio?.id_lab !== selectedLab) {
-      return false;
-    }
-
     if (!query) {
       return true;
     }
@@ -224,4 +236,3 @@ export async function getMonthlyAgendaReport(filters: MonthlyAgendaFilters) {
     },
   };
 }
-
