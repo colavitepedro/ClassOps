@@ -230,6 +230,36 @@ export function IconSun(props: IconProps) {
   );
 }
 
+export function IconLinkedin(props: IconProps) {
+  return (
+    <svg {...baseIconProps(props)}>
+      <path d="M6.5 9.5V18" />
+      <path d="M6.5 6.5a1 1 0 1 0 0-2 1 1 0 0 0 0 2z" />
+      <path d="M10.5 18V9.5" />
+      <path d="M10.5 13a3 3 0 0 1 6 0V18" />
+    </svg>
+  );
+}
+
+export function IconInstagram(props: IconProps) {
+  return (
+    <svg {...baseIconProps(props)}>
+      <rect x="4" y="4" width="16" height="16" rx="4" />
+      <circle cx="12" cy="12" r="3.2" />
+      <circle cx="16.9" cy="7.2" r="0.8" />
+    </svg>
+  );
+}
+
+export function IconGithub(props: IconProps) {
+  return (
+    <svg {...baseIconProps(props)}>
+      <path d="M9.5 18.5c-4 1.2-4-2-5.5-2.5" />
+      <path d="M14.5 18.5v-3.2a2.8 2.8 0 0 0-.8-2.1c2.6-.3 5.3-1.3 5.3-5.7a4.5 4.5 0 0 0-1.2-3.1 4.2 4.2 0 0 0-.1-3s-1-.3-3.2 1.2a11 11 0 0 0-5.9 0C6.4 1.1 5.4 1.4 5.4 1.4a4.2 4.2 0 0 0-.1 3A4.5 4.5 0 0 0 4 7.5c0 4.4 2.7 5.4 5.3 5.7a2.5 2.5 0 0 0-.8 1.9v3.4" />
+    </svg>
+  );
+}
+
 export const Icons = {
   home: IconHome,
   book: IconBook,
@@ -252,6 +282,9 @@ export const Icons = {
   chart: IconChart,
   moon: IconMoon,
   sun: IconSun,
+  linkedin: IconLinkedin,
+  instagram: IconInstagram,
+  github: IconGithub,
 } as const;
 
 export type IconName = keyof typeof Icons;
