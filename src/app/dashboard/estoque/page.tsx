@@ -289,14 +289,17 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
   const aulaTurmaLabelMap = buildTurmaLabelMap(aulaTurmas as TurmaLabelInput[]);
 
   function formatAulaAgendaLabel(aula: AulaLookupRow) {
+    const dia = formatDate(aula.data_aula);
+    const hora = aula.inicio_aula.slice(0, 5);
+
     if (!aula.turma) {
-      return `${aula.inicio_aula.slice(0, 5)} Turma`;
+      return `${dia} ${hora} | Turma`;
     }
 
     const turmaLabel =
       aulaTurmaLabelMap.get(aula.turma.id_turma) ??
       buildTurmaBaseLabel(aula.turma);
-    return `${aula.inicio_aula.slice(0, 5)} ${turmaLabel}`;
+    return `${dia} ${hora} | ${turmaLabel}`;
   }
 
   const aulaLookupOptions = aulasLookup.map(
