@@ -214,39 +214,39 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
 
   return (
     <div className="flex flex-col gap-6">
-      <Card className="overflow-hidden p-0">
-        <div className="relative overflow-hidden bg-gradient-to-br from-neutral-950 via-neutral-900 to-neutral-800 px-6 py-7 text-white sm:px-8">
-          <div className="pointer-events-none absolute -left-24 top-0 h-56 w-56 rounded-full bg-sky-500/20 blur-3xl" />
-          <div className="pointer-events-none absolute -right-14 top-8 h-52 w-52 rounded-full bg-emerald-400/15 blur-3xl" />
+      <Card className="overflow-hidden border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-0 shadow-[var(--shadow-soft)]">
+        <div className="relative overflow-hidden bg-gradient-to-br from-[color:var(--tone-info-bg)] via-[color:var(--color-surface)] to-[color:var(--tone-success-bg)] px-6 py-7 text-[color:var(--color-fg)] sm:px-8">
+          <div className="pointer-events-none absolute -left-24 top-0 h-56 w-56 rounded-full bg-sky-500/12 blur-3xl" />
+          <div className="pointer-events-none absolute -right-14 top-8 h-52 w-52 rounded-full bg-emerald-500/12 blur-3xl" />
           <div className="relative">
-            <p className="text-xs uppercase tracking-[0.24em] text-white/70">
+            <p className="text-xs uppercase tracking-[0.24em] text-[color:var(--color-muted)]">
               Painel ClassOps
             </p>
             <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
               <h1 className="max-w-3xl text-3xl font-semibold leading-tight md:text-4xl">
                 Olá, {tecnico.nome_tec}. Acompanhe aulas e estoque com mais clareza.
               </h1>
-              <div className="rounded-[var(--radius-lg)] border border-white/20 bg-white/10 px-4 py-3 text-sm text-white/85">
+              <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm text-[color:var(--color-fg)] shadow-[var(--shadow-soft)]">
                 {new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(new Date())}
               </div>
             </div>
-            <p className="mt-3 max-w-2xl text-sm text-white/75">
+            <p className="mt-3 max-w-2xl text-sm text-[color:var(--color-muted)]">
               Visão rápida do calendário acadêmico e da movimentação de materiais em
               laboratório.
             </p>
 
             <div className="mt-6 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-[var(--radius-lg)] border border-white/15 bg-white/[0.08] px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.18em] text-white/70">Aulas hoje</p>
+              <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3">
+                <p className="text-xs uppercase tracking-[0.18em] text-[color:var(--color-muted)]">Aulas hoje</p>
                 <p className="mt-2 text-2xl font-semibold">{aulasHojeTotal}</p>
               </div>
-              <div className="rounded-[var(--radius-lg)] border border-sky-300/35 bg-sky-400/15 px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.18em] text-sky-100">Próximas</p>
-                <p className="mt-2 text-2xl font-semibold text-sky-100">{aulasFuturasTotal}</p>
+              <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-4 py-3">
+                <p className="text-xs uppercase tracking-[0.18em] text-[color:var(--tone-info-fg)]">Próximas</p>
+                <p className="mt-2 text-2xl font-semibold text-[color:var(--tone-info-fg)]">{aulasFuturasTotal}</p>
               </div>
-              <div className="rounded-[var(--radius-lg)] border border-amber-300/35 bg-amber-400/15 px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.18em] text-amber-100">Concluídas</p>
-                <p className="mt-2 text-2xl font-semibold text-amber-100">{aulasPassadasTotal}</p>
+              <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-4 py-3">
+                <p className="text-xs uppercase tracking-[0.18em] text-[color:var(--tone-warning-fg)]">Concluídas</p>
+                <p className="mt-2 text-2xl font-semibold text-[color:var(--tone-warning-fg)]">{aulasPassadasTotal}</p>
               </div>
             </div>
           </div>
@@ -597,3 +597,4 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     </div>
   );
 }
+

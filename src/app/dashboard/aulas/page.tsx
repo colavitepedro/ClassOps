@@ -271,16 +271,8 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
   };
   const prevHref = buildMonthHref(monthWindow.prevMonth, monthNavState);
   const nextHref = buildMonthHref(monthWindow.nextMonth, monthNavState);
-  const exportQuery = new URLSearchParams();
-  exportQuery.set("mes", monthKey);
-  exportQuery.set("periodo_inicio", periodoInicio);
-  exportQuery.set("periodo_fim", periodoFim);
-  if (params.turma) exportQuery.set("turma", params.turma);
-  if (params.lab) exportQuery.set("lab", params.lab);
-  if (params.q) exportQuery.set("q", params.q);
-  const exportPdfHref = `/api/reports/aulas/monthly/pdf?${exportQuery.toString()}`;
-  const exportPdfDownloadHref = `${exportPdfHref}&download=1`;
-  const exportExcelHref = `/api/reports/aulas/monthly/excel?${exportQuery.toString()}`;
+  const exportPeriodLabel =
+    periodoInicio === periodoFim ? periodoInicio : `${periodoInicio} até ${periodoFim}`;
 
   const mergedMessage = [params.message, aulasResponse.warning].filter(Boolean).join(" ");
   const mergedError = params.error ?? aulasResponse.error ?? undefined;
@@ -309,7 +301,11 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
           </Link>
         </div>
 
-        <form method="GET" className="mt-4 grid gap-3 lg:grid-cols-[0.9fr_1fr_1fr_1fr_0.9fr_0.9fr_auto]">
+        <form
+          id="aulas-filters-form"
+          method="GET"
+          className="mt-4 grid gap-3 lg:grid-cols-[0.9fr_1fr_1fr_1fr_0.9fr_0.9fr_auto]"
+        >
           <div className="space-y-1">
             <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
               Mês
@@ -491,18 +487,27 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Agenda mensal</h2>
             <div className="flex items-center gap-2">
-              <a
-                href={exportPdfDownloadHref}
+              <button
+                type="submit"
+                form="aulas-filters-form"
+                formMethod="get"
+                formAction="/api/reports/aulas/monthly/pdf?download=1"
                 className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)]"
               >
                 PDF
-              </a>
-              <a
-                href={exportExcelHref}
+              </button>
+              <button
+                type="submit"
+                form="aulas-filters-form"
+                formMethod="get"
+                formAction="/api/reports/aulas/monthly/excel"
                 className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)]"
               >
                 Excel
-              </a>
+              </button>
+              <span className="hidden rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-muted)] lg:inline-flex">
+                Exportação: {exportPeriodLabel}
+              </span>
               <Link
                 href={prevHref}
                 className="rounded-full border border-[color:var(--color-border)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)]"
