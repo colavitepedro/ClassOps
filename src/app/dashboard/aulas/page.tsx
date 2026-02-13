@@ -28,10 +28,18 @@ type SearchParams = Promise<{
   turma?: string;
   lab?: string;
   q?: string;
+  status?: string;
 }>;
 
 interface AulasPageProps {
   searchParams: SearchParams;
+}
+
+type AulaStatusFilter = "todas" | "finalizadas" | "nao_finalizadas";
+
+interface ClockSnapshot {
+  dateIso: string;
+  minutesOfDay: number;
 }
 
 interface AulaView {
@@ -91,12 +99,70 @@ function formatDatePtBR(dateIso: string) {
   return `${day}/${month}/${year}`;
 }
 
+function normalizeStatusFilter(value: string | undefined): AulaStatusFilter {
+  if (value === "finalizadas" || value === "nao_finalizadas") {
+    return value;
+  }
+  return "todas";
+}
+
+function getNowClock(timeZone = "America/Sao_Paulo"): ClockSnapshot {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+
+  const values = parts
+    .filter((part) => part.type !== "literal")
+    .reduce<Record<string, string>>((accumulator, part) => {
+      accumulator[part.type] = part.value;
+      return accumulator;
+    }, {});
+
+  const year = values.year ?? "1970";
+  const month = values.month ?? "01";
+  const day = values.day ?? "01";
+  const hour = Number(values.hour ?? "0");
+  const minute = Number(values.minute ?? "0");
+
+  return {
+    dateIso: `${year}-${month}-${day}`,
+    minutesOfDay: hour * 60 + minute,
+  };
+}
+
+function timeToMinutes(timeValue: string) {
+  const [hourRaw, minuteRaw] = timeValue.split(":");
+  const hour = Number(hourRaw ?? "0");
+  const minute = Number(minuteRaw ?? "0");
+  return hour * 60 + minute;
+}
+
+function isAulaFinalizada(
+  aula: Pick<AulaView, "data_aula" | "fim_aula">,
+  nowClock: ClockSnapshot,
+) {
+  if (aula.data_aula < nowClock.dateIso) {
+    return true;
+  }
+  if (aula.data_aula > nowClock.dateIso) {
+    return false;
+  }
+  return timeToMinutes(aula.fim_aula) <= nowClock.minutesOfDay;
+}
+
 function buildMonthHref(
   targetMonth: string,
   params: {
     turma?: string;
     lab?: string;
     q?: string;
+    status?: AulaStatusFilter;
     periodo_inicio?: string;
     periodo_fim?: string;
   },
@@ -106,6 +172,7 @@ function buildMonthHref(
   if (params.q) query.set("q", params.q);
   if (params.turma) query.set("turma", params.turma);
   if (params.lab) query.set("lab", params.lab);
+  if (params.status && params.status !== "todas") query.set("status", params.status);
   if (params.periodo_inicio) query.set("periodo_inicio", params.periodo_inicio);
   if (params.periodo_fim) query.set("periodo_fim", params.periodo_fim);
   return `/dashboard/aulas?${query.toString()}`;
@@ -207,6 +274,8 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
   const selectedTurma = parseIdTokenFromLookup(params.turma ?? null);
   const selectedLab = parseIdTokenFromLookup(params.lab ?? null);
   const query = String(params.q ?? "").trim().toLowerCase();
+  const statusFilter = normalizeStatusFilter(params.status);
+  const nowClock = getNowClock();
 
   const [{ data: turmas }, { data: laboratorios }, aulasResponse] = await Promise.all([
     supabase
@@ -243,7 +312,18 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
     );
   }
 
+  const aulaFinalizadaMap = new Map<number, boolean>();
   const aulas = (aulasResponse.aulas ?? []).filter((aula) => {
+    const isFinalizada = isAulaFinalizada(aula, nowClock);
+    aulaFinalizadaMap.set(aula.id_aula, isFinalizada);
+
+    if (statusFilter === "finalizadas" && !isFinalizada) {
+      return false;
+    }
+    if (statusFilter === "nao_finalizadas" && isFinalizada) {
+      return false;
+    }
+
     if (!query) {
       return true;
     }
@@ -267,7 +347,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
 
   const totalSlots =
     Math.ceil((monthWindow.firstWeekday + monthWindow.daysInMonth) / 7) * 7;
-  const todayKey = new Date().toISOString().slice(0, 10);
+  const todayKey = nowClock.dateIso;
   const selectedTurmaLookup =
     selectedTurma && turmas
       ? (() => {
@@ -286,6 +366,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
     turma: selectedTurma ? String(selectedTurma) : undefined,
     lab: selectedLab ? String(selectedLab) : undefined,
     q: params.q,
+    status: statusFilter,
     periodo_inicio: params.periodo_inicio,
     periodo_fim: params.periodo_fim,
   };
@@ -351,6 +432,20 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
               placeholder="Turma, disciplina, professor, laboratório..."
               className="h-11 min-w-0"
             />
+          </div>
+          <div className="space-y-2">
+            <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+              Status
+            </label>
+            <select
+              name="status"
+              defaultValue={statusFilter}
+              className="h-11 w-full min-w-0 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+            >
+              <option value="todas">Todas</option>
+              <option value="finalizadas">Somente finalizadas</option>
+              <option value="nao_finalizadas">Não finalizadas</option>
+            </select>
           </div>
           <div className="space-y-2">
             <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
@@ -484,27 +579,37 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                         </div>
 
                         <div className="mt-3 space-y-2">
-                          {dayAulas.map((aula) => (
-                            <Link
-                              key={aula.id_aula}
-                              href={`/dashboard/aulas/${aula.id_aula}?mes=${monthKey}`}
-                              className="block rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-3 transition hover:bg-[color:var(--color-surface-muted)]"
-                            >
-                              <div className="flex items-start justify-between gap-2">
-                                <p className="text-sm font-semibold text-[color:var(--color-fg)]">
-                                  {aula.inicio_aula.slice(0, 5)}-{aula.fim_aula.slice(0, 5)} |{" "}
-                                  {turmaLabel(aula.turma)}
+                          {dayAulas.map((aula) => {
+                            const isFinalizada = aulaFinalizadaMap.get(aula.id_aula) ?? false;
+
+                            return (
+                              <Link
+                                key={aula.id_aula}
+                                href={`/dashboard/aulas/${aula.id_aula}?mes=${monthKey}`}
+                                className={`block rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-3 transition hover:bg-[color:var(--color-surface-muted)] ${
+                                  isFinalizada ? "opacity-60" : ""
+                                }`}
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <p
+                                    className={`text-sm font-semibold text-[color:var(--color-fg)] ${
+                                      isFinalizada ? "line-through decoration-[1px]" : ""
+                                    }`}
+                                  >
+                                    {aula.inicio_aula.slice(0, 5)}-{aula.fim_aula.slice(0, 5)} |{" "}
+                                    {turmaLabel(aula.turma)}
+                                  </p>
+                                  <span
+                                    className="h-3 w-3 shrink-0 rounded-full border border-black/10"
+                                    style={{ backgroundColor: aula.cor_hex }}
+                                  />
+                                </div>
+                                <p className="mt-1 text-xs text-[color:var(--color-muted)]">
+                                  {aula.laboratorio?.nome_lab ?? "Laboratório"}
                                 </p>
-                                <span
-                                  className="h-3 w-3 shrink-0 rounded-full border border-black/10"
-                                  style={{ backgroundColor: aula.cor_hex }}
-                                />
-                              </div>
-                              <p className="mt-1 text-xs text-[color:var(--color-muted)]">
-                                {aula.laboratorio?.nome_lab ?? "Laboratório"}
-                              </p>
-                            </Link>
-                          ))}
+                              </Link>
+                            );
+                          })}
                         </div>
                       </div>
                     );
@@ -569,22 +674,30 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
 
                       <div className="space-y-1">
                         {dayAulas.length > 0 ? (
-                          dayAulas.slice(0, 3).map((aula) => (
-                            <Link
-                              key={aula.id_aula}
-                              href={`/dashboard/aulas/${aula.id_aula}?mes=${monthKey}`}
-                              className="block rounded-md border px-2 py-1 text-[11px] font-medium leading-snug whitespace-normal break-words transition hover:opacity-90"
-                              style={{
-                                borderColor: `${aula.cor_hex}66`,
-                                backgroundColor: `${aula.cor_hex}1F`,
-                                color: aula.cor_hex,
-                              }}
-                              title={`${aula.inicio_aula.slice(0, 5)} ${turmaLabel(aula.turma)}`}
-                            >
-                              <span className="font-semibold">{aula.inicio_aula.slice(0, 5)}</span>{" "}
-                              <span>{turmaLabel(aula.turma)}</span>
-                            </Link>
-                          ))
+                          dayAulas.slice(0, 3).map((aula) => {
+                            const isFinalizada = aulaFinalizadaMap.get(aula.id_aula) ?? false;
+
+                            return (
+                              <Link
+                                key={aula.id_aula}
+                                href={`/dashboard/aulas/${aula.id_aula}?mes=${monthKey}`}
+                                className={`block rounded-md border px-2 py-1 text-[11px] font-medium leading-snug whitespace-normal break-words transition hover:opacity-90 ${
+                                  isFinalizada ? "opacity-60" : ""
+                                }`}
+                                style={{
+                                  borderColor: `${aula.cor_hex}66`,
+                                  backgroundColor: `${aula.cor_hex}1F`,
+                                  color: aula.cor_hex,
+                                }}
+                                title={`${aula.inicio_aula.slice(0, 5)} ${turmaLabel(aula.turma)}`}
+                              >
+                                <span className={isFinalizada ? "line-through decoration-[1px]" : ""}>
+                                  <span className="font-semibold">{aula.inicio_aula.slice(0, 5)}</span>{" "}
+                                  <span>{turmaLabel(aula.turma)}</span>
+                                </span>
+                              </Link>
+                            );
+                          })
                         ) : (
                           <p className="pt-2 text-xs text-[color:var(--color-muted)]">Sem aula</p>
                         )}
