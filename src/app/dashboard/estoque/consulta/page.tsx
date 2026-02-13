@@ -68,6 +68,9 @@ interface StockRow {
   item: ItemRow;
 }
 
+const subtleBlueButtonClass =
+  "border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)] shadow-sm hover:border-[color:var(--tone-info-border)] hover:bg-[color:var(--tone-info-bg)] hover:text-[color:var(--tone-info-fg)] hover:brightness-95 hover:shadow-md";
+
 function formatNumber(value: number) {
   return new Intl.NumberFormat("pt-BR", {
     minimumFractionDigits: value % 1 === 0 ? 0 : 2,
@@ -373,70 +376,112 @@ export default async function EstoqueConsultaPage({
       />
       <FeedbackBanner error={queryError ?? undefined} message={params.message} />
 
-      <div className="grid gap-6 2xl:grid-cols-[300px_minmax(0,1fr)]">
-        <aside className="space-y-4">
-          <Card className="p-5 2xl:sticky 2xl:top-24">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base font-semibold text-[color:var(--color-fg)]">Filtros de consulta</h2>
-              <span className="text-xs text-[color:var(--color-muted)]">{totalCount} registro(s)</span>
+      <div className="space-y-6">
+          <Card className="p-6 sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+                  Filtros de consulta
+                </h2>
+                <p className="mt-1 text-sm text-[color:var(--color-muted)]">
+                  Filtre por item, tipo, laboratório, saldo e ordenação.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-1 text-xs font-semibold text-[color:var(--color-muted)]">
+                  {totalCount} registro(s)
+                </span>
+                <Link
+                  href={listPath}
+                  className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)]"
+                >
+                  Limpar filtros
+                </Link>
+              </div>
             </div>
 
-            <form action={listPath} method="get" className="mt-4 space-y-3">
-              <Input name="q" defaultValue={termo} placeholder="Buscar item" />
+            <form
+              action={listPath}
+              method="get"
+              className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+            >
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                  Buscar
+                </label>
+                <Input name="q" defaultValue={termo} placeholder="Nome do item" className="h-11 min-w-0" />
+              </div>
 
-              <select
-                name="tipo"
-                defaultValue={tipo}
-                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-              >
-                <option value="all">Todos os tipos</option>
-                <option value="A">Equipamento</option>
-                <option value="B">Reagente</option>
-                <option value="C">Consumível</option>
-              </select>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                  Tipo
+                </label>
+                <select
+                  name="tipo"
+                  defaultValue={tipo}
+                  className="h-11 w-full min-w-0 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+                >
+                  <option value="all">Todos os tipos</option>
+                  <option value="A">Equipamento</option>
+                  <option value="B">Reagente</option>
+                  <option value="C">Consumível</option>
+                </select>
+              </div>
 
-              <div className="space-y-1">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                  Laboratório
+                </label>
                 <FkAutocomplete
                   name="id_lab"
                   defaultValue={selectedLabLookup}
-                  placeholder="Filtrar laboratório (nome ou #ID)"
-                  className="h-11"
-                  options={labs.map((lab) => `${lab.nome_lab} | #${lab.id_lab}`)}
+                  placeholder="Digite o laboratório (nome ou #ID)"
+                  className="h-11 min-w-0"
+                  options={labs.map((lab) => lab.nome_lab + " | #" + lab.id_lab)}
                 />
               </div>
 
-              <select
-                name="saldo"
-                defaultValue={saldoFilter}
-                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-              >
-                <option value="all">Todos os saldos</option>
-                <option value="positive">Somente saldo positivo</option>
-                <option value="zero">Somente saldo zero</option>
-              </select>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                  Saldo
+                </label>
+                <select
+                  name="saldo"
+                  defaultValue={saldoFilter}
+                  className="h-11 w-full min-w-0 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+                >
+                  <option value="all">Todos os saldos</option>
+                  <option value="positive">Somente saldo positivo</option>
+                  <option value="zero">Somente saldo zero</option>
+                </select>
+              </div>
 
-              <select
-                name="ordem"
-                defaultValue={ordem}
-                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-              >
-                <option value="nome">Ordenar por nome</option>
-                <option value="saldo_desc">Maior saldo</option>
-                <option value="saldo_asc">Menor saldo</option>
-              </select>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                  Ordenação
+                </label>
+                <select
+                  name="ordem"
+                  defaultValue={ordem}
+                  className="h-11 w-full min-w-0 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+                >
+                  <option value="nome">Ordenar por nome</option>
+                  <option value="saldo_desc">Maior saldo</option>
+                  <option value="saldo_asc">Menor saldo</option>
+                </select>
+              </div>
 
-              <Button type="submit" className="w-full">
-                <Icons.filter aria-hidden="true" className="h-5 w-5" />
-                Aplicar filtros
-              </Button>
+              <div className="flex items-end md:col-span-2 xl:col-span-3 xl:justify-end">
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  className={"w-full md:w-auto md:min-w-[160px] " + subtleBlueButtonClass}
+                >
+                  <Icons.filter aria-hidden="true" className="h-5 w-5" />
+                  Aplicar filtros
+                </Button>
+              </div>
             </form>
-
-            <Link
-              href={listPath}
-              className="mt-3 inline-flex text-sm text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)] hover:underline"
-            >
-              Limpar filtros
-            </Link>
 
             {activeFilterLabels.length > 0 ? (
               <div className="mt-4 space-y-2 border-t border-[color:var(--color-border)] pt-3">
@@ -456,7 +501,6 @@ export default async function EstoqueConsultaPage({
               </div>
             ) : null}
           </Card>
-        </aside>
 
         <div className="space-y-6">
           <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -583,7 +627,12 @@ export default async function EstoqueConsultaPage({
                               defaultValue={itemUnidade}
                               required
                             />
-                            <Button type="submit" size="sm" className="w-full">
+                            <Button
+                              type="submit"
+                              size="sm"
+                              variant="secondary"
+                              className={"w-full " + subtleBlueButtonClass}
+                            >
                               Salvar item
                             </Button>
                           </form>
@@ -632,7 +681,12 @@ export default async function EstoqueConsultaPage({
                                 placeholder="Observação do ajuste"
                                 className="h-9 text-xs"
                               />
-                              <Button type="submit" size="sm" className="w-full">
+                              <Button
+                                type="submit"
+                                size="sm"
+                                variant="secondary"
+                                className={"w-full " + subtleBlueButtonClass}
+                              >
                                 Confirmar ajuste
                               </Button>
                             </form>

@@ -69,6 +69,9 @@ interface MovementRow {
 type MovementTypeFilter = "all" | "E" | "S" | "A";
 type MovementAulaFilter = "all" | "with" | "without";
 
+const subtleBlueButtonClass =
+  "border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)] shadow-sm hover:border-[color:var(--tone-info-border)] hover:bg-[color:var(--tone-info-bg)] hover:text-[color:var(--tone-info-fg)] hover:brightness-95 hover:shadow-md";
+
 function monthStartIso() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
@@ -374,6 +377,8 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         createHref="/dashboard/estoque/consulta"
         createLabel="Consultar estoque"
         createIcon="search"
+        createVariant="secondary"
+        createClassName={subtleBlueButtonClass}
       />
       <FeedbackBanner error={params.error} message={params.message} />
 
@@ -481,92 +486,138 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         />
       </section>
 
-      <div className="grid gap-6 2xl:grid-cols-[300px_minmax(0,1fr)]">
-        <aside className="space-y-4">
-          <Card className="p-5 2xl:sticky 2xl:top-24">
-            <div className="flex items-center justify-between gap-3">
-              <h2 className="text-base font-semibold text-[color:var(--color-fg)]">Filtros de movimentação</h2>
-              <span className="text-xs text-[color:var(--color-muted)]">
-                {movimentacoes.length} registro(s)
-              </span>
+      <div className="space-y-6">
+          <Card className="p-6 sm:p-7">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+                  Filtros de movimentação
+                </h2>
+                <p className="mt-1 text-sm text-[color:var(--color-muted)]">
+                  Filtre por tipo, laboratório, item, vínculo com aula e período.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-1 text-xs font-semibold text-[color:var(--color-muted)]">
+                  {movimentacoes.length} registro(s)
+                </span>
+                <Link
+                  href="/dashboard/estoque"
+                  className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)]"
+                >
+                  Limpar filtros
+                </Link>
+              </div>
             </div>
 
-            <form action="/dashboard/estoque" method="get" className="mt-4 space-y-3">
-              <Input
-                name="mov_q"
-                defaultValue={movementFilters.term}
-                placeholder="Buscar item, lab, turma, técnico"
-              />
+            <form
+              action="/dashboard/estoque"
+              method="get"
+              className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+            >
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                  Buscar
+                </label>
+                <Input
+                  name="mov_q"
+                  defaultValue={movementFilters.term}
+                  placeholder="Item, laboratório, turma ou técnico"
+                  className="h-11 min-w-0"
+                />
+              </div>
 
-              <select
-                name="mov_tipo"
-                defaultValue={movementFilters.tipo}
-                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-              >
-                <option value="all">Todos os tipos</option>
-                <option value="E">Entrada</option>
-                <option value="S">Saída</option>
-                <option value="A">Ajuste</option>
-              </select>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                  Tipo
+                </label>
+                <select
+                  name="mov_tipo"
+                  defaultValue={movementFilters.tipo}
+                  className="h-11 w-full min-w-0 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+                >
+                  <option value="all">Todos os tipos</option>
+                  <option value="E">Entrada</option>
+                  <option value="S">Saída</option>
+                  <option value="A">Ajuste</option>
+                </select>
+              </div>
 
-              <div className="space-y-1">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                  Laboratório
+                </label>
                 <FkAutocomplete
                   name="mov_lab"
                   defaultValue={selectedMovLabLookup}
-                  placeholder="Filtrar laboratório (nome ou #ID)"
-                  options={(laboratorios ?? []).map((lab) => `${lab.nome_lab} | #${lab.id_lab}`)}
+                  placeholder="Digite o laboratório (nome ou #ID)"
+                  options={(laboratorios ?? []).map((lab) => lab.nome_lab + " | #" + lab.id_lab)}
+                  className="h-11 min-w-0"
                 />
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                  Item
+                </label>
                 <FkAutocomplete
                   name="mov_item"
                   defaultValue={selectedMovItemLookup}
-                  placeholder="Filtrar item (nome ou #ID)"
+                  placeholder="Digite o item (nome ou #ID)"
                   options={(itens ?? []).map(
                     (item) =>
-                      `${item.nome_item} (${item.unidade_medida}) [${item.tipo_controle}] | #${item.id_item}`,
+                      item.nome_item + " (" + item.unidade_medida + ") [" + item.tipo_controle + "] | #" + item.id_item,
                   )}
+                  className="h-11 min-w-0"
                 />
               </div>
 
-              <select
-                name="mov_aula"
-                defaultValue={movementFilters.aula}
-                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-              >
-                <option value="all">Com e sem aula</option>
-                <option value="with">Somente com aula</option>
-                <option value="without">Somente sem aula</option>
-              </select>
-
-              <div className="grid grid-cols-2 gap-2">
-                <Input
-                  name="mov_inicio"
-                  type="date"
-                  defaultValue={movementFilters.dataInicio ?? ""}
-                  className="h-11"
-                />
-                <Input
-                  name="mov_fim"
-                  type="date"
-                  defaultValue={movementFilters.dataFim ?? ""}
-                  className="h-11"
-                />
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                  Aula
+                </label>
+                <select
+                  name="mov_aula"
+                  defaultValue={movementFilters.aula}
+                  className="h-11 w-full min-w-0 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+                >
+                  <option value="all">Com e sem aula</option>
+                  <option value="with">Somente com aula</option>
+                  <option value="without">Somente sem aula</option>
+                </select>
               </div>
 
-              <Button type="submit" className="w-full">
-                <Icons.filter aria-hidden="true" className="h-5 w-5" />
-                Aplicar filtros
-              </Button>
+              <div className="space-y-2">
+                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                  Período
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <Input
+                    name="mov_inicio"
+                    type="date"
+                    defaultValue={movementFilters.dataInicio ?? ""}
+                    className="h-11 min-w-0"
+                  />
+                  <Input
+                    name="mov_fim"
+                    type="date"
+                    defaultValue={movementFilters.dataFim ?? ""}
+                    className="h-11 min-w-0"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-end md:col-span-2 xl:col-span-3 xl:justify-end">
+                <Button
+                  type="submit"
+                  variant="secondary"
+                  className={"w-full md:w-auto md:min-w-[160px] " + subtleBlueButtonClass}
+                >
+                  <Icons.filter aria-hidden="true" className="h-5 w-5" />
+                  Aplicar filtros
+                </Button>
+              </div>
             </form>
-
-            <Link
-              href="/dashboard/estoque"
-              className="mt-3 inline-flex text-sm text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)] hover:underline"
-            >
-              Limpar filtros
-            </Link>
 
             {hasFilters ? (
               <div className="mt-4 space-y-2 border-t border-[color:var(--color-border)] pt-3">
@@ -586,8 +637,6 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
               </div>
             ) : null}
           </Card>
-
-        </aside>
 
         <div className="space-y-6">
           <div className="grid gap-6 xl:grid-cols-2">
@@ -731,7 +780,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                   placeholder="Observação (opcional)"
                 />
 
-                <Button type="submit" className="w-full">
+                <Button type="submit" variant="secondary" className={"w-full " + subtleBlueButtonClass}>
                   <Icons.check aria-hidden="true" className="h-5 w-5" />
                   Registrar movimentação
                 </Button>
