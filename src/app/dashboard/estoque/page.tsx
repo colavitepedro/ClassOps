@@ -11,7 +11,11 @@ import { Input } from "@/components/ui/input";
 import { requireTecnico } from "@/lib/auth";
 import { parseIdTokenFromLookup } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { buildTurmaBaseLabel } from "@/lib/turma-label";
+import {
+  buildTurmaBaseLabel,
+  buildTurmaLabelMap,
+  type TurmaLabelInput,
+} from "@/lib/turma-label";
 
 import { registerMovimentacaoEstoque } from "./actions";
 
@@ -82,6 +86,22 @@ function formatDateTime(value: string) {
     dateStyle: "short",
     timeStyle: "short",
   }).format(new Date(value));
+}
+
+interface AulaLookupRow {
+  id_aula: number;
+  data_aula: string;
+  inicio_aula: string;
+  fim_aula: string;
+  turma: {
+    id_turma: number;
+    codigo_turma: string | null;
+    ano: number | null;
+    semestre_letivo: number | null;
+    turno: string | null;
+    disciplina: { nome: string | null } | null;
+    turma_professor?: Array<{ professor?: { nome: string | null } | null }> | null;
+  } | null;
 }
 
 function formatDate(value: string) {
@@ -238,7 +258,9 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
       .order("nome_item"),
     supabase
       .from("aula")
-      .select("id_aula, data_aula, inicio_aula, turma:id_turma(codigo_turma)")
+      .select(
+        "id_aula, data_aula, inicio_aula, fim_aula, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome)))",
+      )
       .order("data_aula", { ascending: false })
       .limit(50),
     supabase
@@ -260,6 +282,27 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
     (acc, row) => acc + Number(row.quantidade_atual ?? 0),
     0,
   );
+  const aulasLookup = (aulas ?? []) as AulaLookupRow[];
+  const aulaTurmas = aulasLookup
+    .map((aula) => aula.turma)
+    .filter(Boolean) as NonNullable<AulaLookupRow["turma"]>[];
+  const aulaTurmaLabelMap = buildTurmaLabelMap(aulaTurmas as TurmaLabelInput[]);
+
+  function formatAulaAgendaLabel(aula: AulaLookupRow) {
+    if (!aula.turma) {
+      return `${aula.inicio_aula.slice(0, 5)} Turma`;
+    }
+
+    const turmaLabel =
+      aulaTurmaLabelMap.get(aula.turma.id_turma) ??
+      buildTurmaBaseLabel(aula.turma);
+    return `${aula.inicio_aula.slice(0, 5)} ${turmaLabel}`;
+  }
+
+  const aulaLookupOptions = aulasLookup.map(
+    (aula) => `${formatAulaAgendaLabel(aula)} | #${aula.id_aula}`,
+  );
+
   const itensMovimentaveis = (itens ?? []).filter(
     (item) => item.tipo_controle !== "A",
   );
@@ -772,10 +815,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                   <FkAutocomplete
                     name="id_aula"
                     placeholder="Aula vinculada (opcional) - digite nome ou #ID"
-                    options={(aulas ?? []).map(
-                      (aula) =>
-                        `#${aula.id_aula} - ${aula.turma?.codigo_turma ?? "Turma"} | ${aula.data_aula} ${aula.inicio_aula.slice(0, 5)}`,
-                    )}
+                    options={aulaLookupOptions}
                   />
                 </div>
 
