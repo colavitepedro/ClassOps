@@ -9,6 +9,7 @@ import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { requireTecnico } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { buildTurmaBaseLabel } from "@/lib/turma-label";
 
 import { registerMovimentacaoEstoque } from "./actions";
 
@@ -40,7 +41,14 @@ interface MovementRow {
   aula: {
     data_aula: string;
     inicio_aula: string;
-    turma: { codigo_turma: string } | null;
+    turma: {
+      id_turma: number;
+      codigo_turma: string | null;
+      ano: number | null;
+      semestre_letivo: number | null;
+      turno: string | null;
+      disciplina: { nome: string | null } | null;
+    } | null;
   } | null;
   estoque_item: {
     estoque: {
@@ -69,6 +77,12 @@ function formatDateTime(value: string) {
     dateStyle: "short",
     timeStyle: "short",
   }).format(new Date(value));
+}
+
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    dateStyle: "short",
+  }).format(new Date(`${value}T00:00:00`));
 }
 
 function formatNumber(value: number) {
@@ -166,6 +180,7 @@ function movementSearchText(row: MovementRow) {
     row.estoque_item?.estoque?.laboratorio?.nome_lab,
     row.tecnico?.nome_tec,
     row.aula?.turma?.codigo_turma,
+    row.aula?.turma?.disciplina?.nome,
     row.observacao,
   ]
     .filter(Boolean)
@@ -173,6 +188,20 @@ function movementSearchText(row: MovementRow) {
     .toLowerCase();
 
   return text;
+}
+
+function formatAulaIdentificacao(aula: MovementRow["aula"]) {
+  if (!aula?.turma) {
+    return "Turma";
+  }
+
+  return buildTurmaBaseLabel({
+    codigo_turma: aula.turma.codigo_turma,
+    ano: aula.turma.ano,
+    semestre_letivo: aula.turma.semestre_letivo,
+    turno: aula.turma.turno,
+    disciplina: aula.turma.disciplina,
+  });
 }
 
 export default async function EstoquePage({ searchParams }: EstoquePageProps) {
@@ -245,7 +274,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
     let movementRequest = supabase
       .from("movimentacao_estoque")
       .select(
-        "id_movimentacao, data_movimentacao, tipo_movimentacao, direcao_ajuste, qtd_movimentacao, observacao, tecnico:id_tec(nome_tec), aula:id_aula(data_aula,inicio_aula,turma:id_turma(codigo_turma)), estoque_item:fk_mov_estoque_item(estoque:id_estoque(id_lab,laboratorio:id_lab(nome_lab)), item:id_item(id_item,nome_item,unidade_medida,tipo_controle))",
+        "id_movimentacao, data_movimentacao, tipo_movimentacao, direcao_ajuste, qtd_movimentacao, observacao, tecnico:id_tec(nome_tec), aula:id_aula(data_aula,inicio_aula,turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,disciplina:id_disciplina(nome))), estoque_item:fk_mov_estoque_item(estoque:id_estoque(id_lab,laboratorio:id_lab(nome_lab)), item:id_item(id_item,nome_item,unidade_medida,tipo_controle))",
       )
       .order("data_movimentacao", { ascending: false })
       .limit(250);
@@ -550,19 +579,6 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
             ) : null}
           </Card>
 
-          <Card className="p-4 text-sm">
-            <p className="font-semibold text-[color:var(--color-fg)]">Consulta detalhada</p>
-            <p className="mt-1 text-[color:var(--color-muted)]">
-              Use a tela de consulta para visualizar saldo zero, editar itens e ajustar estoque por categoria.
-            </p>
-            <Link
-              href="/dashboard/estoque/consulta"
-              className="mt-3 inline-flex items-center gap-2 text-[color:var(--tone-info-fg)] hover:underline"
-            >
-              <Icons.search aria-hidden="true" className="h-4 w-4" />
-              Abrir consulta de estoque
-            </Link>
-          </Card>
         </aside>
 
         <div className="space-y-6">
@@ -628,36 +644,41 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
               </div>
 
               <form action={registerMovimentacaoEstoque} className="mt-4 space-y-3">
-                <select
-                  name="id_lab"
-                  className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-                  defaultValue=""
-                  required
-                >
-                  <option value="" disabled>
-                    Selecione o laboratório
-                  </option>
-                  {laboratorios?.map((lab) => (
-                    <option key={lab.id_lab} value={lab.id_lab}>
-                      {lab.nome_lab}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  name="id_item"
-                  className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-                  defaultValue=""
-                  required
-                >
-                  <option value="" disabled>
-                    Selecione o item movimentável
-                  </option>
-                  {itensMovimentaveis.map((item) => (
-                    <option key={item.id_item} value={item.id_item}>
-                      {item.nome_item} ({item.unidade_medida}) [{item.tipo_controle}]
-                    </option>
-                  ))}
-                </select>
+                <div className="space-y-1">
+                  <Input
+                    name="lab_search"
+                    list="mov-lab-options"
+                    placeholder="Digite o laboratório (nome ou #ID)"
+                    required
+                  />
+                  <datalist id="mov-lab-options">
+                    {laboratorios?.map((lab) => (
+                      <option key={lab.id_lab} value={`${lab.nome_lab} | #${lab.id_lab}`} />
+                    ))}
+                  </datalist>
+                  <p className="px-1 text-xs text-[color:var(--color-muted)]">
+                    Digite para filtrar e selecione uma sugestão.
+                  </p>
+                </div>
+                <div className="space-y-1">
+                  <Input
+                    name="item_search"
+                    list="mov-item-options"
+                    placeholder="Digite o item movimentável (nome ou #ID)"
+                    required
+                  />
+                  <datalist id="mov-item-options">
+                    {itensMovimentaveis.map((item) => (
+                      <option
+                        key={item.id_item}
+                        value={`${item.nome_item} (${item.unidade_medida}) [${item.tipo_controle}] | #${item.id_item}`}
+                      />
+                    ))}
+                  </datalist>
+                  <p className="px-1 text-xs text-[color:var(--color-muted)]">
+                    Itens com o mesmo nome podem ser diferenciados pelo #ID.
+                  </p>
+                </div>
                 {itensMovimentaveis.length === 0 ? (
                   <p className="text-xs text-[color:var(--color-muted)]">
                     Nenhum reagente/consumível disponível para movimentação.
@@ -848,9 +869,18 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                             {formatNumber(Number(mov.qtd_movimentacao ?? 0))}
                           </td>
                           <td className="px-2 py-3">
-                            {mov.aula
-                              ? `${mov.aula.turma?.codigo_turma ?? "Turma"} | ${mov.aula.data_aula}`
-                              : "-"}
+                            {mov.aula ? (
+                              <>
+                                <p className="font-medium text-[color:var(--color-fg)]">
+                                  {formatAulaIdentificacao(mov.aula)}
+                                </p>
+                                <p className="text-xs text-[color:var(--color-muted)]">
+                                  {formatDate(mov.aula.data_aula)} {mov.aula.inicio_aula.slice(0, 5)}
+                                </p>
+                              </>
+                            ) : (
+                              <span className="text-[color:var(--color-muted)]">Sem vínculo</span>
+                            )}
                           </td>
                           <td className="px-2 py-3">{mov.tecnico?.nome_tec ?? "-"}</td>
                         </tr>

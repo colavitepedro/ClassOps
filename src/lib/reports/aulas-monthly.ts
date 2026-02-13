@@ -8,6 +8,11 @@ export type MonthlyAgendaFilters = {
   q?: string | null;
 };
 
+export type AgendaRangeFilters = MonthlyAgendaFilters & {
+  periodo_inicio?: string | null;
+  periodo_fim?: string | null;
+};
+
 export type AulaReportRow = {
   id_aula: number;
   data_aula: string;
@@ -33,6 +38,17 @@ export type MonthWindow = {
   totalSlots: number;
 };
 
+export type AgendaRangeWindow = {
+  startMonthKey: string;
+  endMonthKey: string;
+  startMonthLabel: string;
+  endMonthLabel: string;
+  startDate: string;
+  endDate: string;
+  label: string;
+  isSingleMonth: boolean;
+};
+
 function normalizeMonthKey(value: string | null | undefined) {
   if (value && /^\d{4}-\d{2}$/.test(value)) {
     return value;
@@ -41,6 +57,53 @@ function normalizeMonthKey(value: string | null | undefined) {
   const today = new Date();
   const month = String(today.getMonth() + 1).padStart(2, "0");
   return `${today.getFullYear()}-${month}`;
+}
+
+function monthKeyToDate(monthKey: string) {
+  const [year, month] = monthKey.split("-").map(Number);
+  return new Date(year, month - 1, 1);
+}
+
+function monthLabel(monthKey: string) {
+  return new Intl.DateTimeFormat("pt-BR", {
+    month: "long",
+    year: "numeric",
+  }).format(monthKeyToDate(monthKey));
+}
+
+function nextMonthStartDate(monthKey: string) {
+  const current = monthKeyToDate(monthKey);
+  const next = new Date(current.getFullYear(), current.getMonth() + 1, 1);
+  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-01`;
+}
+
+function getAgendaRangeWindow(filters: AgendaRangeFilters): AgendaRangeWindow {
+  const fallbackMonth = normalizeMonthKey(filters.mes);
+  let startMonthKey = normalizeMonthKey(filters.periodo_inicio ?? fallbackMonth);
+  let endMonthKey = normalizeMonthKey(filters.periodo_fim ?? fallbackMonth);
+
+  if (monthKeyToDate(startMonthKey).getTime() > monthKeyToDate(endMonthKey).getTime()) {
+    const previousStart = startMonthKey;
+    startMonthKey = endMonthKey;
+    endMonthKey = previousStart;
+  }
+
+  const startMonthLabel = monthLabel(startMonthKey);
+  const endMonthLabel = monthLabel(endMonthKey);
+  const isSingleMonth = startMonthKey === endMonthKey;
+
+  return {
+    startMonthKey,
+    endMonthKey,
+    startMonthLabel,
+    endMonthLabel,
+    startDate: `${startMonthKey}-01`,
+    endDate: nextMonthStartDate(endMonthKey),
+    label: isSingleMonth
+      ? startMonthLabel
+      : `${startMonthLabel} até ${endMonthLabel}`,
+    isSingleMonth,
+  };
 }
 
 export function getMonthWindow(monthKeyRaw: string | null | undefined): MonthWindow {
@@ -225,6 +288,80 @@ export async function getMonthlyAgendaReport(filters: MonthlyAgendaFilters) {
 
   return {
     monthWindow,
+    aulas,
+    aulasByDate,
+    warning: result.warning,
+    error: result.error,
+    filters: {
+      turma: selectedTurma,
+      lab: selectedLab,
+      q: query,
+    },
+  };
+}
+
+export async function getAgendaRangeReport(filters: AgendaRangeFilters) {
+  const rangeWindow = getAgendaRangeWindow(filters);
+  const selectedTurma = parseId(filters.turma);
+  const selectedLab = parseId(filters.lab);
+  const query = normalizeQuery(filters.q);
+
+  const supabase = await createSupabaseServerClient();
+  const result = await fetchAulas(supabase, rangeWindow.startDate, rangeWindow.endDate, {
+    turmaId: selectedTurma,
+    labId: selectedLab,
+  });
+
+  const filtered = (result.aulas ?? []).filter((aula) => {
+    if (!query) {
+      return true;
+    }
+
+    const disciplinaNome = aula.turma?.disciplina?.nome ?? "";
+    const professorNome = aula.turma?.turma_professor?.[0]?.professor?.nome ?? "";
+    const turmaCodigo = aula.turma?.codigo_turma ?? "";
+    const laboratorioNome = aula.laboratorio?.nome_lab ?? "";
+    const observacoes = aula.observacoes ?? "";
+
+    const haystack = `${turmaCodigo} ${disciplinaNome} ${professorNome} ${laboratorioNome} ${observacoes}`.toLowerCase();
+    return haystack.includes(query);
+  });
+
+  const uniqueTurmas = new Map<number, TurmaLabelInput>();
+  filtered.forEach((aula) => {
+    if (aula.turma) {
+      uniqueTurmas.set(aula.turma.id_turma, aula.turma);
+    }
+  });
+  const turmaLabelMap = buildTurmaLabelMap(Array.from(uniqueTurmas.values()));
+
+  const aulas: AulaReportRow[] = filtered.map((aula) => {
+    const professorNome = aula.turma?.turma_professor?.[0]?.professor?.nome ?? "";
+    const disciplinaNome = aula.turma?.disciplina?.nome ?? "";
+    const laboratorioNome = aula.laboratorio?.nome_lab ?? "";
+
+    return {
+      ...aula,
+      turma_label: aula.turma ? turmaLabelMap.get(aula.turma.id_turma) ?? "Turma" : "Turma",
+      professor_nome: professorNome,
+      disciplina_nome: disciplinaNome,
+      laboratorio_nome: laboratorioNome,
+    };
+  });
+
+  const aulasByDate = new Map<string, AulaReportRow[]>();
+  aulas.forEach((aula) => {
+    const current = aulasByDate.get(aula.data_aula) ?? [];
+    current.push(aula);
+    aulasByDate.set(aula.data_aula, current);
+  });
+
+  aulasByDate.forEach((dayAulas) => {
+    dayAulas.sort((a, b) => a.inicio_aula.localeCompare(b.inicio_aula));
+  });
+
+  return {
+    rangeWindow,
     aulas,
     aulasByDate,
     warning: result.warning,

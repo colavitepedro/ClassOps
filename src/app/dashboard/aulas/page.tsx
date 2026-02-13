@@ -20,6 +20,8 @@ type SearchParams = Promise<{
   error?: string;
   message?: string;
   mes?: string;
+  periodo_inicio?: string;
+  periodo_fim?: string;
   turma?: string;
   lab?: string;
   q?: string;
@@ -88,13 +90,21 @@ function formatDatePtBR(dateIso: string) {
 
 function buildMonthHref(
   targetMonth: string,
-  params: { turma?: string; lab?: string; q?: string },
+  params: {
+    turma?: string;
+    lab?: string;
+    q?: string;
+    periodo_inicio?: string;
+    periodo_fim?: string;
+  },
 ) {
   const query = new URLSearchParams();
   query.set("mes", targetMonth);
   if (params.q) query.set("q", params.q);
   if (params.turma) query.set("turma", params.turma);
   if (params.lab) query.set("lab", params.lab);
+  if (params.periodo_inicio) query.set("periodo_inicio", params.periodo_inicio);
+  if (params.periodo_fim) query.set("periodo_fim", params.periodo_fim);
   return `/dashboard/aulas?${query.toString()}`;
 }
 
@@ -184,6 +194,8 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
   await requireTecnico();
   const params = await searchParams;
   const monthKey = normalizeMonth(params.mes);
+  const periodoInicio = normalizeMonth(params.periodo_inicio ?? monthKey);
+  const periodoFim = normalizeMonth(params.periodo_fim ?? monthKey);
   const monthWindow = getMonthWindow(monthKey);
   const supabase = await createSupabaseServerClient();
   const selectedTurma = params.turma && /^\d+$/.test(params.turma) ? Number(params.turma) : null;
@@ -250,11 +262,19 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
   const totalSlots =
     Math.ceil((monthWindow.firstWeekday + monthWindow.daysInMonth) / 7) * 7;
   const todayKey = new Date().toISOString().slice(0, 10);
-  const monthNavState = { turma: params.turma, lab: params.lab, q: params.q };
+  const monthNavState = {
+    turma: params.turma,
+    lab: params.lab,
+    q: params.q,
+    periodo_inicio: params.periodo_inicio,
+    periodo_fim: params.periodo_fim,
+  };
   const prevHref = buildMonthHref(monthWindow.prevMonth, monthNavState);
   const nextHref = buildMonthHref(monthWindow.nextMonth, monthNavState);
   const exportQuery = new URLSearchParams();
   exportQuery.set("mes", monthKey);
+  exportQuery.set("periodo_inicio", periodoInicio);
+  exportQuery.set("periodo_fim", periodoFim);
   if (params.turma) exportQuery.set("turma", params.turma);
   if (params.lab) exportQuery.set("lab", params.lab);
   if (params.q) exportQuery.set("q", params.q);
@@ -289,7 +309,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
           </Link>
         </div>
 
-        <form method="GET" className="mt-4 grid gap-3 lg:grid-cols-[0.9fr_1fr_1fr_1fr_auto]">
+        <form method="GET" className="mt-4 grid gap-3 lg:grid-cols-[0.9fr_1fr_1fr_1fr_0.9fr_0.9fr_auto]">
           <div className="space-y-1">
             <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
               Mês
@@ -345,6 +365,28 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                 </option>
               ))}
             </select>
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+              Exportar de
+            </label>
+            <input
+              type="month"
+              name="periodo_inicio"
+              defaultValue={periodoInicio}
+              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+              Exportar até
+            </label>
+            <input
+              type="month"
+              name="periodo_fim"
+              defaultValue={periodoFim}
+              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+            />
           </div>
           <div className="flex items-end">
             <Button type="submit" className="w-full lg:w-auto">

@@ -84,6 +84,156 @@ function parseOptionalId(value: FormDataEntryValue | null, field: string) {
   return asPositiveInt(raw, field);
 }
 
+function parseIdTokenFromLookup(value: string) {
+  const match = value.match(/#\s*(\d+)/);
+  if (!match) {
+    return null;
+  }
+
+  const parsed = Number(match[1]);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    return null;
+  }
+
+  return parsed;
+}
+
+async function resolveLaboratorioIdFromForm(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  formData: FormData,
+) {
+  const explicitId = parseOptionalId(formData.get("id_lab"), "laboratório");
+  if (explicitId) {
+    return explicitId;
+  }
+
+  const labLookup = asOptionalString(formData.get("lab_search"));
+  if (!labLookup) {
+    throw new Error("Informe o laboratório.");
+  }
+
+  const idFromToken = parseIdTokenFromLookup(labLookup);
+  if (idFromToken) {
+    const { data, error } = await supabase
+      .from("laboratorio")
+      .select("id_lab")
+      .eq("id_lab", idFromToken)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error("Não foi possível validar o laboratório informado.");
+    }
+
+    if (data) {
+      return data.id_lab;
+    }
+  }
+
+  const { data: exactData, error: exactError } = await supabase
+    .from("laboratorio")
+    .select("id_lab")
+    .ilike("nome_lab", labLookup)
+    .limit(2);
+
+  if (exactError) {
+    throw new Error(exactError.message);
+  }
+
+  const exactLab = exactData?.[0];
+  if (exactLab && (exactData?.length ?? 0) === 1) {
+    return exactLab.id_lab;
+  }
+
+  const { data: partialData, error: partialError } = await supabase
+    .from("laboratorio")
+    .select("id_lab")
+    .ilike("nome_lab", `%${labLookup}%`)
+    .limit(2);
+
+  if (partialError) {
+    throw new Error(partialError.message);
+  }
+
+  const partialLab = partialData?.[0];
+  if (partialLab && (partialData?.length ?? 0) === 1) {
+    return partialLab.id_lab;
+  }
+
+  if ((exactData?.length ?? 0) > 1 || (partialData?.length ?? 0) > 1) {
+    throw new Error("Mais de um laboratório encontrado. Selecione uma opção sugerida.");
+  }
+
+  throw new Error("Laboratório não encontrado. Digite e selecione uma opção da lista.");
+}
+
+async function resolveItemIdFromForm(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  formData: FormData,
+) {
+  const explicitId = parseOptionalId(formData.get("id_item"), "item");
+  if (explicitId) {
+    return explicitId;
+  }
+
+  const itemLookup = asOptionalString(formData.get("item_search"));
+  if (!itemLookup) {
+    throw new Error("Informe o item.");
+  }
+
+  const idFromToken = parseIdTokenFromLookup(itemLookup);
+  if (idFromToken) {
+    const { data, error } = await supabase
+      .from("item_estoque")
+      .select("id_item")
+      .eq("id_item", idFromToken)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error("Não foi possível validar o item informado.");
+    }
+
+    if (data) {
+      return data.id_item;
+    }
+  }
+
+  const { data: exactData, error: exactError } = await supabase
+    .from("item_estoque")
+    .select("id_item")
+    .ilike("nome_item", itemLookup)
+    .limit(2);
+
+  if (exactError) {
+    throw new Error(exactError.message);
+  }
+
+  const exactItem = exactData?.[0];
+  if (exactItem && (exactData?.length ?? 0) === 1) {
+    return exactItem.id_item;
+  }
+
+  const { data: partialData, error: partialError } = await supabase
+    .from("item_estoque")
+    .select("id_item")
+    .ilike("nome_item", `%${itemLookup}%`)
+    .limit(2);
+
+  if (partialError) {
+    throw new Error(partialError.message);
+  }
+
+  const partialItem = partialData?.[0];
+  if (partialItem && (partialData?.length ?? 0) === 1) {
+    return partialItem.id_item;
+  }
+
+  if ((exactData?.length ?? 0) > 1 || (partialData?.length ?? 0) > 1) {
+    throw new Error("Mais de um item encontrado. Selecione uma opção sugerida.");
+  }
+
+  throw new Error("Item não encontrado. Digite e selecione uma opção da lista.");
+}
+
 async function ensureItemAllowsStockMovement(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   idItem: number,
@@ -178,14 +328,10 @@ export async function createItemEstoque(formData: FormData) {
 export async function registerMovimentacaoEstoque(formData: FormData) {
   await requireTecnico();
 
-  let idLab = 0;
-  let idItem = 0;
   let quantidade = 0;
   let tipoMovimentacao: "E" | "S" | "A" = "E";
 
   try {
-    idLab = asPositiveInt(formData.get("id_lab"), "laboratório");
-    idItem = asPositiveInt(formData.get("id_item"), "item");
     quantidade = parsePositiveDecimal(formData.get("qtd_movimentacao"), "quantidade");
     tipoMovimentacao = parseTipoMovimentacao(formData.get("tipo_movimentacao"));
   } catch (error) {
@@ -216,6 +362,19 @@ export async function registerMovimentacaoEstoque(formData: FormData) {
   const observacao = asOptionalString(formData.get("observacao"));
 
   const supabase = await createSupabaseServerClient();
+  let idLab = 0;
+  let idItem = 0;
+  try {
+    idLab = await resolveLaboratorioIdFromForm(supabase, formData);
+    idItem = await resolveItemIdFromForm(supabase, formData);
+  } catch (error) {
+    redirectWithFeedback(
+      listPath,
+      "error",
+      error instanceof Error ? error.message : "Não foi possível identificar laboratório/item.",
+    );
+  }
+
   await ensureItemAllowsStockMovement(supabase, idItem, listPath);
 
   const { error } = await supabase.rpc("register_stock_movement", {

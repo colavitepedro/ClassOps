@@ -1,5 +1,8 @@
 import { getCurrentTecnico } from "@/lib/auth";
-import { getMonthlyAgendaReport } from "@/lib/reports/aulas-monthly";
+import {
+  getAgendaRangeReport,
+  getMonthlyAgendaReport,
+} from "@/lib/reports/aulas-monthly";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,9 +25,109 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const mes = url.searchParams.get("mes");
+  const periodoInicio = url.searchParams.get("periodo_inicio");
+  const periodoFim = url.searchParams.get("periodo_fim");
   const turma = url.searchParams.get("turma");
   const lab = url.searchParams.get("lab");
   const q = url.searchParams.get("q");
+
+  const mesValido = mes && /^\d{4}-\d{2}$/.test(mes) ? mes : null;
+  const inicioValido =
+    periodoInicio && /^\d{4}-\d{2}$/.test(periodoInicio) ? periodoInicio : null;
+  const fimValido =
+    periodoFim && /^\d{4}-\d{2}$/.test(periodoFim) ? periodoFim : null;
+  const faixaInicio = inicioValido ?? mesValido;
+  const faixaFim = fimValido ?? mesValido;
+  const customRange = Boolean(faixaInicio && faixaFim && faixaInicio !== faixaFim);
+
+  if (customRange) {
+    const rangeReport = await getAgendaRangeReport({
+      mes,
+      periodo_inicio: periodoInicio,
+      periodo_fim: periodoFim,
+      turma,
+      lab,
+      q,
+    });
+    if (rangeReport.error) {
+      return new Response(rangeReport.error, { status: 500 });
+    }
+
+    const workbook = new ExcelJS.Workbook();
+    workbook.creator = "ClassOps";
+    workbook.created = new Date();
+
+    const list = workbook.addWorksheet("Aulas (período)", {
+      views: [{ state: "frozen", ySplit: 1 }],
+    });
+
+    list.columns = [
+      { header: "Data", key: "data", width: 12 },
+      { header: "Início", key: "inicio", width: 8 },
+      { header: "Fim", key: "fim", width: 8 },
+      { header: "Mês", key: "mes", width: 20 },
+      { header: "Turma", key: "turma", width: 44 },
+      { header: "Professor", key: "professor", width: 24 },
+      { header: "Laboratório", key: "lab", width: 22 },
+      { header: "Observações", key: "obs", width: 40 },
+    ];
+
+    list.getRow(1).font = { bold: true, name: "Calibri" };
+    list.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F6" } };
+    list.getRow(1).alignment = { vertical: "middle" };
+
+    const rows = [...rangeReport.aulas].sort((a, b) => {
+      const dateCmp = a.data_aula.localeCompare(b.data_aula);
+      if (dateCmp !== 0) return dateCmp;
+      return a.inicio_aula.localeCompare(b.inicio_aula);
+    });
+
+    rows.forEach((aula) => {
+      list.addRow({
+        data: formatDatePtBR(aula.data_aula),
+        inicio: aula.inicio_aula.slice(0, 5),
+        fim: aula.fim_aula.slice(0, 5),
+        mes: new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(
+          new Date(`${aula.data_aula}T00:00:00`),
+        ),
+        turma: aula.turma_label,
+        professor: aula.professor_nome || "-",
+        lab: aula.laboratorio_nome || "-",
+        obs: aula.observacoes ?? "",
+      });
+    });
+
+    list.eachRow((row) => {
+      row.alignment = { vertical: "top", wrapText: true };
+    });
+
+    const summary = workbook.addWorksheet("Resumo");
+    summary.columns = [{ width: 64 }, { width: 90 }];
+    summary.addRow(["Período", `${rangeReport.rangeWindow.startMonthLabel} até ${rangeReport.rangeWindow.endMonthLabel}`]);
+    summary.addRow(["Total de aulas", String(rangeReport.aulas.length)]);
+    summary.addRow(["Turma (filtro)", turma || "Todas"]);
+    summary.addRow(["Laboratório (filtro)", lab || "Todos"]);
+    summary.addRow(["Busca (filtro)", q || "-"]);
+    if (rangeReport.warning) {
+      summary.addRow(["Aviso", rangeReport.warning]);
+    }
+    summary.getColumn(1).font = { bold: true, name: "Calibri" };
+    summary.eachRow((row) => {
+      row.alignment = { vertical: "top", wrapText: true };
+    });
+
+    const buffer = await workbook.xlsx.writeBuffer();
+    const body = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new Uint8Array(buffer);
+    const filename = `agenda-${rangeReport.rangeWindow.startMonthKey}-a-${rangeReport.rangeWindow.endMonthKey}.xlsx`;
+
+    return new Response(body, {
+      headers: {
+        "Content-Type":
+          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "Content-Disposition": `attachment; filename="${filename}"`,
+      },
+    });
+  }
 
   const report = await getMonthlyAgendaReport({ mes, turma, lab, q });
   if (report.error) {

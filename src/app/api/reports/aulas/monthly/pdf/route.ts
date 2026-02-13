@@ -1,5 +1,8 @@
 import { getCurrentTecnico } from "@/lib/auth";
-import { getMonthlyAgendaReport } from "@/lib/reports/aulas-monthly";
+import {
+  getAgendaRangeReport,
+  getMonthlyAgendaReport,
+} from "@/lib/reports/aulas-monthly";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,10 +46,186 @@ export async function GET(request: Request) {
 
     const url = new URL(request.url);
     const mes = url.searchParams.get("mes");
+    const periodoInicio = url.searchParams.get("periodo_inicio");
+    const periodoFim = url.searchParams.get("periodo_fim");
     const turma = url.searchParams.get("turma");
     const lab = url.searchParams.get("lab");
     const qRaw = url.searchParams.get("q");
     const download = url.searchParams.get("download") === "1";
+
+    const mesValido = mes && /^\d{4}-\d{2}$/.test(mes) ? mes : null;
+    const inicioValido =
+      periodoInicio && /^\d{4}-\d{2}$/.test(periodoInicio) ? periodoInicio : null;
+    const fimValido =
+      periodoFim && /^\d{4}-\d{2}$/.test(periodoFim) ? periodoFim : null;
+    const faixaInicio = inicioValido ?? mesValido;
+    const faixaFim = fimValido ?? mesValido;
+    const customRange = Boolean(faixaInicio && faixaFim && faixaInicio !== faixaFim);
+
+    if (customRange) {
+      const report = await getAgendaRangeReport({
+        mes,
+        periodo_inicio: periodoInicio,
+        periodo_fim: periodoFim,
+        turma,
+        lab,
+        q: qRaw,
+      });
+      if (report.error) {
+        return new Response(report.error, { status: 500 });
+      }
+
+      const doc = new PDFDocument({
+        size: "A4",
+        layout: "landscape",
+        margin: 36,
+        info: {
+          Title: `Agenda ${report.rangeWindow.startMonthKey} a ${report.rangeWindow.endMonthKey}`,
+          Author: "ClassOps",
+        },
+      });
+
+      const pdfPromise = toPdfBuffer(doc);
+
+      doc
+        .fontSize(18)
+        .fillColor("#111827")
+        .text(`Agenda de aulas - ${report.rangeWindow.label}`, {
+          align: "left",
+        });
+      doc.moveDown(0.2);
+      doc.fontSize(10).fillColor("#4B5563");
+      const generatedAt = new Intl.DateTimeFormat("pt-BR", {
+        dateStyle: "short",
+        timeStyle: "short",
+      }).format(new Date());
+
+      const filterInfo = joinParts([
+        turma ? `Turma: ${safeText(turma, 24)}` : null,
+        lab ? `Lab: ${safeText(lab, 24)}` : null,
+        qRaw ? `Busca: ${safeText(qRaw, 56)}` : null,
+        `Gerado em: ${generatedAt}`,
+      ]);
+      doc.text(filterInfo);
+
+      const warning = report.warning ? safeText(report.warning, 180) : null;
+      if (warning) {
+        doc.moveDown(0.15);
+        doc.fillColor("#92400E").text(`Aviso: ${warning}`);
+      }
+
+      doc.moveDown(0.6);
+      doc
+        .fontSize(10)
+        .fillColor("#4B5563")
+        .text(`Período: ${report.rangeWindow.startMonthLabel} até ${report.rangeWindow.endMonthLabel}`);
+      doc
+        .fontSize(10)
+        .fillColor("#4B5563")
+        .text(`Total: ${report.aulas.length} aula(s)`);
+      doc.moveDown(0.6);
+
+      const tableLeft = doc.page.margins.left;
+      const tableWidth = doc.page.width - doc.page.margins.left - doc.page.margins.right;
+      const colData = 74;
+      const colHora = 66;
+      const colLab = 190;
+      const colObs = 120;
+      const colTurma = tableWidth - colData - colHora - colLab - colObs;
+      const headerY = doc.y;
+
+      function drawTableHeader(yPos: number) {
+        doc.save();
+        doc.rect(tableLeft, yPos, tableWidth, 18).fillAndStroke("#F3F4F6", "#E5E7EB");
+        doc.restore();
+
+        doc.fontSize(9).fillColor("#374151");
+        doc.text("Data", tableLeft + 6, yPos + 5, { width: colData - 12 });
+        doc.text("Horário", tableLeft + colData + 6, yPos + 5, { width: colHora - 12 });
+        doc.text("Turma", tableLeft + colData + colHora + 6, yPos + 5, { width: colTurma - 12 });
+        doc.text("Lab", tableLeft + colData + colHora + colTurma + 6, yPos + 5, { width: colLab - 12 });
+        doc.text("Obs.", tableLeft + colData + colHora + colTurma + colLab + 6, yPos + 5, { width: colObs - 12 });
+      }
+
+      drawTableHeader(headerY);
+
+      let y = headerY + 18;
+      const rowHeight = 16;
+      const monthHeaderHeight = 16;
+      const bottomLimit = doc.page.height - doc.page.margins.bottom - 18;
+      let currentMonthKey = "";
+
+      const rows = [...report.aulas].sort((a, b) => {
+        const dateCmp = a.data_aula.localeCompare(b.data_aula);
+        if (dateCmp !== 0) return dateCmp;
+        return a.inicio_aula.localeCompare(b.inicio_aula);
+      });
+
+      for (const aula of rows) {
+        const rowMonthKey = aula.data_aula.slice(0, 7);
+        if (rowMonthKey !== currentMonthKey) {
+          if (y + monthHeaderHeight > bottomLimit) {
+            doc.addPage({ size: "A4", layout: "landscape", margin: 36 });
+            drawTableHeader(doc.page.margins.top);
+            y = doc.page.margins.top + 18;
+          }
+
+          currentMonthKey = rowMonthKey;
+          doc.save();
+          doc.rect(tableLeft, y, tableWidth, monthHeaderHeight).fillAndStroke("#EFF6FF", "#DBEAFE");
+          doc.restore();
+          doc.fontSize(8.5).fillColor("#1E40AF").text(
+            new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(
+              new Date(`${rowMonthKey}-01T00:00:00`),
+            ),
+            tableLeft + 6,
+            y + 4,
+            { width: tableWidth - 12 },
+          );
+          y += monthHeaderHeight;
+        }
+
+        if (y + rowHeight > bottomLimit) {
+          doc.addPage({ size: "A4", layout: "landscape", margin: 36 });
+          drawTableHeader(doc.page.margins.top);
+          y = doc.page.margins.top + 18;
+        }
+
+        doc.save();
+        doc.rect(tableLeft, y, tableWidth, rowHeight).stroke("#E5E7EB");
+        doc.restore();
+
+        doc.fontSize(8.5).fillColor("#111827");
+        doc.text(formatDatePtBR(aula.data_aula), tableLeft + 6, y + 4, { width: colData - 12 });
+        doc.text(`${aula.inicio_aula.slice(0, 5)}-${aula.fim_aula.slice(0, 5)}`, tableLeft + colData + 6, y + 4, {
+          width: colHora - 12,
+        });
+        doc.text(safeText(aula.turma_label, 70), tableLeft + colData + colHora + 6, y + 4, {
+          width: colTurma - 12,
+        });
+        doc.text(safeText(aula.laboratorio_nome || "-", 34), tableLeft + colData + colHora + colTurma + 6, y + 4, {
+          width: colLab - 12,
+        });
+        doc.text(safeText(aula.observacoes ?? "", 24), tableLeft + colData + colHora + colTurma + colLab + 6, y + 4, {
+          width: colObs - 12,
+        });
+
+        y += rowHeight;
+      }
+
+      doc.end();
+      const pdfBuffer = await pdfPromise;
+      const body = new Uint8Array(pdfBuffer);
+      const filename = `agenda-${report.rangeWindow.startMonthKey}-a-${report.rangeWindow.endMonthKey}.pdf`;
+
+      return new Response(body, {
+        headers: {
+          "Content-Type": "application/pdf",
+          "Cache-Control": "private, no-store, max-age=0",
+          "Content-Disposition": `${download ? "attachment" : "inline"}; filename=\"${filename}\"`,
+        },
+      });
+    }
 
     const report = await getMonthlyAgendaReport({ mes, turma, lab, q: qRaw });
     if (report.error) {
