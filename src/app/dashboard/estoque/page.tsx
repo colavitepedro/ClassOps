@@ -382,22 +382,27 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
       />
       <FeedbackBanner error={params.error} message={params.message} />
 
-      <Card className="overflow-hidden p-0">
-        <div className="bg-gradient-to-r from-sky-700 via-indigo-700 to-emerald-700 px-5 py-5 text-white sm:px-6">
-          <h2 className="text-xl font-semibold">Central de Estoque</h2>
-          <p className="mt-1 text-sm text-white/90">
-            Cadastre por tipo, registre entradas e saídas e acompanhe itens sem saldo com mais clareza.
-          </p>
+      <Card className="p-5 sm:p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Central de estoque</h2>
+            <p className="mt-1 text-sm text-[color:var(--color-muted)]">
+              Cadastre por tipo, registre entradas e saidas e acompanhe itens sem saldo.
+            </p>
+          </div>
+          <span className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)]">
+            Fluxo operacional
+          </span>
         </div>
-        <div className="grid gap-3 bg-[color:var(--color-surface-muted)] px-5 py-4 text-xs sm:grid-cols-3 sm:px-6">
-          <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-2 text-[color:var(--tone-info-fg)]">
-            Equipamento: controle patrimonial, sem movimentação de saldo.
+        <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
+          <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-2 text-[color:var(--color-muted)]">
+            Equipamento: controle patrimonial, sem movimentacao de saldo.
           </div>
-          <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-3 py-2 text-[color:var(--tone-warning-fg)]">
-            Reagente: validade, risco e identificação técnica.
+          <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-2 text-[color:var(--color-muted)]">
+            Reagente: validade, risco e identificacao tecnica.
           </div>
-          <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] px-3 py-2 text-[color:var(--tone-success-fg)]">
-            Consumível: reposição recorrente e descarte.
+          <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-2 text-[color:var(--color-muted)]">
+            Consumivel: reposicao recorrente e descarte.
           </div>
         </div>
       </Card>
