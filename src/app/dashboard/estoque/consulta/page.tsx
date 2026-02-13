@@ -137,7 +137,7 @@ function itemTypeTag(tipo: "A" | "B" | "C") {
   }
 
   return {
-    label: "Consumivel",
+    label: "Consumível",
     className:
       "border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] text-[color:var(--tone-success-fg)]",
     panelClass:
@@ -336,7 +336,7 @@ export default async function EstoqueConsultaPage({
   }
   if (idLab) {
     const labName = labs.find((lab) => lab.id_lab === idLab)?.nome_lab;
-    activeFilterLabels.push(`Laboratorio: ${labName ?? idLab}`);
+    activeFilterLabels.push(`Laboratório: ${labName ?? idLab}`);
   }
   if (saldoFilter === "positive") {
     activeFilterLabels.push("Saldo positivo");
@@ -363,7 +363,7 @@ export default async function EstoqueConsultaPage({
     <div className="space-y-6">
       <CrudPageHeader
         title="Consulta de estoque"
-        description="Visualize saldo por item e laboratorio, incluindo saldo zero em qualquer categoria."
+        description="Visualize saldo por item e laboratório, incluindo saldo zero em qualquer categoria."
         backHref="/dashboard/estoque"
         backLabel="Voltar ao painel de estoque"
       />
@@ -388,7 +388,7 @@ export default async function EstoqueConsultaPage({
                 <option value="all">Todos os tipos</option>
                 <option value="A">Equipamento</option>
                 <option value="B">Reagente</option>
-                <option value="C">Consumivel</option>
+                <option value="C">Consumível</option>
               </select>
 
               <select
@@ -396,7 +396,7 @@ export default async function EstoqueConsultaPage({
                 defaultValue={idLab ? String(idLab) : ""}
                 className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
               >
-                <option value="">Todos os laboratorios</option>
+                <option value="">Todos os laboratórios</option>
                 {labs.map((lab) => (
                   <option key={lab.id_lab} value={lab.id_lab}>
                     {lab.nome_lab}
@@ -462,25 +462,25 @@ export default async function EstoqueConsultaPage({
             <MetricCard
               title="Registros encontrados"
               value={String(totalCount)}
-              hint={`Pagina ${page} de ${totalPages}`}
+              hint={`Página ${page} de ${totalPages}`}
               emphasis="info"
             />
             <MetricCard
-              title="Itens unicos (pagina)"
+              title="Itens únicos (página)"
               value={String(itensUnicosPagina)}
               hint="Produtos exibidos"
               emphasis="violet"
             />
             <MetricCard
-              title="Saldo (pagina)"
+              title="Saldo (página)"
               value={formatNumber(saldoPagina)}
-              hint={`${labsNaPagina} laboratorio(s) | ${equipamentosNaPagina} equipamento(s)`}
+              hint={`${labsNaPagina} laboratório(s) | ${equipamentosNaPagina} equipamento(s)`}
               emphasis="success"
             />
             <MetricCard
-              title="Saldo zero (pagina)"
+              title="Saldo zero (página)"
               value={String(saldoZeroNaPagina)}
-              hint="Itens sem produto disponivel"
+              hint="Itens sem produto disponível"
               emphasis="warning"
             />
           </section>
@@ -503,7 +503,7 @@ export default async function EstoqueConsultaPage({
                   const quantidade = Number(row.quantidade_atual ?? 0);
                   const itemNome = row.item?.nome_item ?? "-";
                   const itemUnidade = row.item?.unidade_medida ?? "-";
-                  const labNome = row.estoque?.laboratorio?.nome_lab ?? "Sem laboratorio";
+                  const labNome = row.estoque?.laboratorio?.nome_lab ?? "Sem laboratório";
                   const idLabRow = row.estoque?.id_lab ?? 0;
                   const isEquipamento = tipoControle === "A";
 
@@ -562,7 +562,7 @@ export default async function EstoqueConsultaPage({
                       <div className="mt-3 grid gap-2 lg:grid-cols-[1fr_1fr_auto]">
                         <details className="group">
                           <summary className="cursor-pointer rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1 text-xs font-medium text-[color:var(--color-fg)]">
-                            Editar rapido
+                            Editar rápido
                           </summary>
                           <form
                             action={updateItemEstoqueQuick}
@@ -591,8 +591,8 @@ export default async function EstoqueConsultaPage({
                         {isEquipamento || idLabRow <= 0 ? (
                           <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-2 text-xs text-[color:var(--tone-info-fg)]">
                             {idLabRow <= 0
-                              ? "Cadastre laboratorios para habilitar ajustes de saldo."
-                              : "Equipamentos tem controle patrimonial e nao permitem ajuste de saldo."}
+                              ? "Cadastre laboratórios para habilitar ajustes de saldo."
+                              : "Equipamentos têm controle patrimonial e não permitem ajuste de saldo."}
                           </div>
                         ) : (
                           <details className="group">
@@ -628,7 +628,7 @@ export default async function EstoqueConsultaPage({
                               </div>
                               <Input
                                 name="observacao"
-                                placeholder="Observacao do ajuste"
+                                placeholder="Observação do ajuste"
                                 className="h-9 text-xs"
                               />
                               <Button type="submit" size="sm" className="w-full">
@@ -640,8 +640,8 @@ export default async function EstoqueConsultaPage({
 
                         <ConfirmActionForm
                           action={deleteItemEstoqueQuick}
-                          confirmTitle={`Excluir "${itemNome}" do catalogo?`}
-                          confirmDescription="Isso remove o item completamente: apaga saldos em todos os laboratorios, movimentacoes e vinculos com aulas. Esta acao nao pode ser desfeita."
+                          confirmTitle={`Excluir "${itemNome}" do catálogo?`}
+                          confirmDescription="Isso remove o item completamente: apaga saldos em todos os laboratórios, movimentações e vínculos com aulas. Esta ação não pode ser desfeita."
                           confirmLabel="Excluir definitivamente"
                           cancelLabel="Cancelar"
                           tone="danger"
@@ -659,11 +659,11 @@ export default async function EstoqueConsultaPage({
 
                 {totalPages > 1 ? (
                   <nav
-                    aria-label="Paginacao"
+                    aria-label="Paginação"
                     className="mt-2 flex flex-col gap-2 border-t border-[color:var(--color-border)] pt-4 sm:flex-row sm:items-center sm:justify-between"
                   >
                     <p className="text-sm text-[color:var(--color-muted)]">
-                      Pagina <strong className="text-[color:var(--color-fg)]">{page}</strong> de{" "}
+                      Página <strong className="text-[color:var(--color-fg)]">{page}</strong> de{" "}
                       <strong className="text-[color:var(--color-fg)]">{totalPages}</strong>
                     </p>
                     <div className="flex flex-col gap-2 sm:flex-row">
@@ -698,7 +698,7 @@ export default async function EstoqueConsultaPage({
                           className="w-full sm:w-auto"
                           disabled
                         >
-                          Proxima
+                          Próxima
                           <Icons.arrowLeft aria-hidden="true" className="h-4 w-4 rotate-180" />
                         </Button>
                       ) : (
@@ -708,7 +708,7 @@ export default async function EstoqueConsultaPage({
                           size="sm"
                           className="w-full sm:w-auto"
                         >
-                          Proxima
+                          Próxima
                           <Icons.arrowLeft aria-hidden="true" className="h-4 w-4 rotate-180" />
                         </LinkButton>
                       )}

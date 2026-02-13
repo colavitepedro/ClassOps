@@ -1,4 +1,4 @@
-export const dashboardNavItems = [
+﻿export const dashboardNavItems = [
   { label: "Dashboard", href: "/dashboard", tag: "Core", icon: "home" },
   { label: "Cursos", href: "/dashboard/cursos", tag: "Acad", icon: "book" },
   {

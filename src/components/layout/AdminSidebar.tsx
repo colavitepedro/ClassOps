@@ -1,8 +1,8 @@
-"use client";
+﻿"use client";
 
-import Image from "next/image";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 
 import {
   dashboardNavItems,
@@ -18,7 +18,7 @@ interface AdminSidebarProps {
 const sectionDefs = [
   { title: "Principal", hrefs: ["/dashboard"] },
   {
-    title: "Academico",
+    title: "Acadêmico",
     hrefs: [
       "/dashboard/cursos",
       "/dashboard/disciplinas",
@@ -35,6 +35,35 @@ const sectionDefs = [
     hrefs: ["/dashboard/professores", "/dashboard/tecnicos"],
   },
   { title: "Conta", hrefs: ["/dashboard/perfil"] },
+] as const;
+
+const stockSubItems = [
+  { key: "overview", label: "Painel de estoque", href: "/dashboard/estoque", icon: "box" },
+  { key: "consulta", label: "Consulta de estoque", href: "/dashboard/estoque/consulta", icon: "search" },
+  {
+    key: "add-equip",
+    label: "Adicionar equipamento",
+    href: "/dashboard/estoque/adicionar/equipamento",
+    icon: "box",
+  },
+  {
+    key: "add-reag",
+    label: "Adicionar reagente",
+    href: "/dashboard/estoque/adicionar/reagente",
+    icon: "flask",
+  },
+  {
+    key: "add-cons",
+    label: "Adicionar consumível",
+    href: "/dashboard/estoque/adicionar/consumivel",
+    icon: "check",
+  },
+  {
+    key: "mov",
+    label: "Movimentações e filtros",
+    href: "/dashboard/estoque?mov_focus=1#movimentacao",
+    icon: "filter",
+  },
 ] as const;
 
 function buildSections(navItems: readonly DashboardNavItem[]) {
@@ -65,6 +94,8 @@ function closeMobileDrawer() {
 
 export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+
   const navItems = isAdmin
     ? dashboardNavItems
     : dashboardNavItems.filter((item) => item.href !== "/dashboard/tecnicos");
@@ -74,6 +105,40 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
       .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
       .sort((a, b) => b.href.length - a.href.length)[0]?.href ?? null;
 
+  const isStockRoute =
+    pathname === "/dashboard/estoque" || pathname.startsWith("/dashboard/estoque/");
+  const [stockOpen, setStockOpen] = useState(isStockRoute);
+
+  useEffect(() => {
+    setStockOpen(isStockRoute);
+  }, [isStockRoute]);
+
+  const movFocus = searchParams.get("mov_focus") === "1";
+  const hasMovFilters = [
+    "mov_q",
+    "mov_tipo",
+    "mov_lab",
+    "mov_item",
+    "mov_aula",
+    "mov_inicio",
+    "mov_fim",
+  ].some((param) => searchParams.get(param)?.trim().length);
+
+  let stockActiveKey: (typeof stockSubItems)[number]["key"] | null = null;
+  if (pathname.startsWith("/dashboard/estoque/consulta")) {
+    stockActiveKey = "consulta";
+  } else if (pathname === "/dashboard/estoque/adicionar/equipamento") {
+    stockActiveKey = "add-equip";
+  } else if (pathname === "/dashboard/estoque/adicionar/reagente") {
+    stockActiveKey = "add-reag";
+  } else if (pathname === "/dashboard/estoque/adicionar/consumivel") {
+    stockActiveKey = "add-cons";
+  } else if (pathname === "/dashboard/estoque" && (movFocus || hasMovFilters)) {
+    stockActiveKey = "mov";
+  } else if (pathname === "/dashboard/estoque") {
+    stockActiveKey = "overview";
+  }
+
   return (
     <aside
       aria-label="Menu do painel"
@@ -82,23 +147,19 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
         "peer-checked/drawer:translate-x-0 lg:translate-x-0 lg:w-72 lg:px-6",
         "lg:peer-checked/collapse:w-20 lg:peer-checked/collapse:px-3",
         "lg:peer-checked/collapse:[&_.sidebar-label]:hidden lg:peer-checked/collapse:[&_.sidebar-tag]:hidden lg:peer-checked/collapse:[&_.sidebar-brand-text]:hidden lg:peer-checked/collapse:[&_.sidebar-section-title]:hidden",
+        "lg:peer-checked/collapse:[&_.sidebar-stock-sub]:hidden lg:peer-checked/collapse:[&_.sidebar-stock-arrow]:hidden",
         "lg:peer-checked/collapse:[&_.sidebar-nav-item]:justify-center lg:peer-checked/collapse:[&_.sidebar-nav-item]:px-3",
       )}
     >
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)]">
-            <Image src="/classops_icon.svg" alt="ClassOps" width={22} height={22} />
-          </div>
-          <div className="sidebar-brand-text">
-            <p className="text-xs uppercase tracking-[0.34em] text-[color:var(--color-muted)]">ClassOps</p>
-            <h2 className="mt-1 text-xl font-semibold text-[color:var(--color-fg)]">Painel</h2>
-          </div>
+        <div className="sidebar-brand-text">
+          <p className="text-xs uppercase tracking-[0.34em] text-[color:var(--color-muted)]">ClassOps</p>
+          <h2 className="mt-1 text-xl font-semibold text-[color:var(--color-fg)]">Painel</h2>
         </div>
       </div>
 
       <nav
-        aria-label="Navegacao principal"
+        aria-label="Navegação principal"
         className="mt-8 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1"
       >
         {sections.map((section) => (
@@ -109,7 +170,83 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
             <p className="sidebar-section-title px-2 text-[10px] uppercase tracking-[0.24em] text-[color:var(--color-muted)]">
               {section.title}
             </p>
+
             {section.items.map((item) => {
+              if (item.href === "/dashboard/estoque") {
+                const active = isStockRoute;
+
+                return (
+                  <div key={item.href} className="space-y-2">
+                    <button
+                      type="button"
+                      title="Estoque"
+                      onClick={() => setStockOpen((current) => !current)}
+                      aria-expanded={stockOpen}
+                      className={cn(
+                        "sidebar-nav-item group flex w-full items-center justify-between rounded-[var(--radius-lg)] border px-4 py-3 text-sm font-medium transition",
+                        active
+                          ? "border-[color:var(--color-accent)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-accent)]"
+                          : "border-transparent text-[color:var(--color-fg)] hover:border-[color:var(--color-border)] hover:bg-[color:var(--color-surface-muted)]",
+                      )}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={cn(
+                            "inline-flex h-9 w-9 items-center justify-center rounded-full border bg-[color:var(--color-surface)]",
+                            active
+                              ? "border-[color:var(--color-accent)]/40 text-[color:var(--color-accent)]"
+                              : "border-[color:var(--color-border)] text-[color:var(--color-muted)] group-hover:text-[color:var(--color-fg)]",
+                          )}
+                        >
+                          <Icons.box className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                        <span className="sidebar-label">Estoque</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="sidebar-tag rounded-full border border-[color:var(--color-border)] px-2 py-0.5 text-[10px] uppercase tracking-[0.2em] text-[color:var(--color-muted)]">
+                          Stock
+                        </span>
+                        <span
+                          className={cn(
+                            "sidebar-stock-arrow text-sm text-[color:var(--color-muted)] transition",
+                            stockOpen ? "rotate-90" : "",
+                          )}
+                          aria-hidden="true"
+                        >
+                          {">"}
+                        </span>
+                      </div>
+                    </button>
+
+                    {stockOpen ? (
+                      <div className="sidebar-stock-sub ml-4 space-y-1 border-l border-[color:var(--color-border)] pl-3">
+                        {stockSubItems.map((subItem) => {
+                          const subActive = stockActiveKey === subItem.key;
+                          const SubIcon = Icons[subItem.icon];
+
+                          return (
+                            <Link
+                              key={subItem.key}
+                              href={subItem.href}
+                              onClick={closeMobileDrawer}
+                              className={cn(
+                                "flex items-center gap-2 rounded-[var(--radius-lg)] border px-3 py-2 text-xs font-medium transition",
+                                subActive
+                                  ? "border-[color:var(--color-accent)]/40 bg-[color:var(--color-surface-muted)] text-[color:var(--color-accent)]"
+                                  : "border-transparent text-[color:var(--color-muted)] hover:border-[color:var(--color-border)] hover:bg-[color:var(--color-surface-muted)] hover:text-[color:var(--color-fg)]",
+                              )}
+                            >
+                              <SubIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                              {subItem.label}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              }
+
               const active = item.href === activeHref;
               const Icon = Icons[item.icon];
 
@@ -152,3 +289,4 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
     </aside>
   );
 }
+

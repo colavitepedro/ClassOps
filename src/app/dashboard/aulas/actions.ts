@@ -232,7 +232,7 @@ export async function deleteAula(formData: FormData) {
     redirectWithFeedback(
       redirectPath,
       "error",
-      "Nao foi possivel preservar os vinculos de estoque desta aula.",
+      "Não foi possível preservar os vínculos de estoque desta aula.",
     );
   }
 
@@ -250,6 +250,6 @@ export async function deleteAula(formData: FormData) {
   redirectWithFeedback(
     redirectPath,
     "message",
-    "Aula excluida com sucesso. Movimentacoes de estoque foram mantidas no historico.",
+    "Aula excluída com sucesso. Movimentações de estoque foram mantidas no histórico.",
   );
 }

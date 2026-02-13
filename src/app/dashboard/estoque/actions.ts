@@ -16,6 +16,18 @@ const listPath = "/dashboard/estoque";
 function revalidate() {
   revalidatePath("/dashboard");
   revalidatePath(listPath);
+  revalidatePath("/dashboard/estoque/consulta");
+  revalidatePath("/dashboard/estoque/adicionar/equipamento");
+  revalidatePath("/dashboard/estoque/adicionar/reagente");
+  revalidatePath("/dashboard/estoque/adicionar/consumivel");
+}
+
+function resolveReturnTo(formData: FormData, fallback = listPath) {
+  const raw = asOptionalString(formData.get("return_to"));
+  if (!raw || !raw.startsWith("/dashboard/estoque")) {
+    return fallback;
+  }
+  return raw;
 }
 
 function parseTipoControle(value: FormDataEntryValue | null) {
@@ -98,6 +110,7 @@ async function ensureItemAllowsStockMovement(
 
 export async function createItemEstoque(formData: FormData) {
   await requireTecnico();
+  const returnTo = resolveReturnTo(formData, listPath);
 
   const nomeItem = asNonEmptyString(formData.get("nome_item"));
   const unidadeMedida = asNonEmptyString(formData.get("unidade_medida"));
@@ -112,14 +125,14 @@ export async function createItemEstoque(formData: FormData) {
     dataValidade = parseOptionalDate(formData.get("data_validade"));
   } catch (error) {
     redirectWithFeedback(
-      listPath,
+      returnTo,
       "error",
       error instanceof Error ? error.message : "Dados do item inválidos.",
     );
   }
 
   if (!nomeItem || !unidadeMedida) {
-    redirectWithFeedback(listPath, "error", "Informe nome e unidade do item.");
+    redirectWithFeedback(returnTo, "error", "Informe nome e unidade do item.");
   }
 
   const numPatrimonio = asOptionalString(formData.get("num_patrimonio"));
@@ -155,11 +168,11 @@ export async function createItemEstoque(formData: FormData) {
   });
 
   if (error) {
-    redirectWithFeedback(listPath, "error", error.message);
+    redirectWithFeedback(returnTo, "error", error.message);
   }
 
   revalidate();
-  redirectWithFeedback(listPath, "message", "Item de estoque criado com sucesso.");
+  redirectWithFeedback(returnTo, "message", "Item de estoque criado com sucesso.");
 }
 
 export async function registerMovimentacaoEstoque(formData: FormData) {

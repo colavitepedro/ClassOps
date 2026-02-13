@@ -684,7 +684,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                       <ConfirmActionForm
                         action={deleteAula}
                         confirmTitle="Excluir aula?"
-                        confirmDescription="Confirme para remover o registro da aula. As movimentacoes de estoque vinculadas serao mantidas no historico."
+                        confirmDescription="Confirme para remover o registro da aula. As movimentações de estoque vinculadas serão mantidas no histórico."
                         confirmLabel="Excluir"
                         cancelLabel="Cancelar"
                         tone="danger"
@@ -764,7 +764,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                             <ConfirmActionForm
                               action={deleteAula}
                               confirmTitle="Excluir aula?"
-                              confirmDescription="Confirme para remover o registro da aula. As movimentacoes de estoque vinculadas serao mantidas no historico."
+                              confirmDescription="Confirme para remover o registro da aula. As movimentações de estoque vinculadas serão mantidas no histórico."
                               confirmLabel="Excluir"
                               cancelLabel="Cancelar"
                               tone="danger"
