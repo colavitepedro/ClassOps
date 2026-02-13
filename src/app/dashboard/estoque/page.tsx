@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CrudPageHeader } from "@/components/crud/CrudPageHeader";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { MetricCard } from "@/components/dashboard/MetricCard";
+import { StockMovementForm } from "@/components/estoque/StockMovementForm";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
@@ -128,7 +129,7 @@ function movementTag(tipo: "E" | "S" | "A", direcao: string | null) {
 
   if (tipo === "S") {
     return {
-      label: "Saída",
+      label: "SaÃ­da",
       className:
         "border-[color:var(--tone-danger-border)] bg-[color:var(--tone-danger-bg)] text-[color:var(--tone-danger-fg)]",
     };
@@ -159,7 +160,7 @@ function itemTypeTag(tipo: "A" | "B" | "C") {
   }
 
   return {
-    label: "Consumível",
+    label: "ConsumÃ­vel",
     className:
       "border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] text-[color:var(--tone-success-fg)]",
   };
@@ -309,6 +310,25 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
   const itensMovimentaveis = (itens ?? []).filter(
     (item) => item.tipo_controle !== "A",
   );
+  const itemLabMap = new Map<number, Set<number>>();
+  (saldos ?? []).forEach((saldo) => {
+    const itemId = Number(saldo.id_item);
+    const labId = saldo.estoque?.id_lab;
+    if (!Number.isInteger(itemId) || itemId <= 0 || !labId) {
+      return;
+    }
+
+    const current = itemLabMap.get(itemId) ?? new Set<number>();
+    current.add(labId);
+    itemLabMap.set(itemId, current);
+  });
+  const movementItemOptions = itensMovimentaveis.map((item) => ({
+    id_item: item.id_item,
+    nome_item: item.nome_item,
+    unidade_medida: item.unidade_medida,
+    tipo_controle: item.tipo_controle as "B" | "C",
+    lab_ids: Array.from(itemLabMap.get(item.id_item) ?? []),
+  }));
 
   const estoqueByLab = new Map((estoques ?? []).map((row) => [row.id_lab, row.id_estoque]));
   const selectedEstoque = movementFilters.idLab
@@ -378,7 +398,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
   }
   if (movementFilters.idLab) {
     const labName = laboratorios?.find((lab) => lab.id_lab === movementFilters.idLab)?.nome_lab;
-    activeFilterLabels.push(`Laboratório: ${labName ?? movementFilters.idLab}`);
+    activeFilterLabels.push(`LaboratÃ³rio: ${labName ?? movementFilters.idLab}`);
   }
   if (movementFilters.idItem) {
     const itemName = itens?.find((item) => item.id_item === movementFilters.idItem)?.nome_item;
@@ -394,7 +414,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
     activeFilterLabels.push(`De: ${movementFilters.dataInicio}`);
   }
   if (movementFilters.dataFim) {
-    activeFilterLabels.push(`Até: ${movementFilters.dataFim}`);
+    activeFilterLabels.push(`AtÃ©: ${movementFilters.dataFim}`);
   }
 
   const selectedMovLabLookup = movementFilters.idLab
@@ -419,7 +439,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
     <div className="space-y-6">
       <CrudPageHeader
         title="Estoque"
-        description="Gestão operacional com fluxos separados por categoria e histórico completo de movimentações."
+        description="GestÃ£o operacional com fluxos separados por categoria e histÃ³rico completo de movimentaÃ§Ãµes."
         createHref="/dashboard/estoque/consulta"
         createLabel="Consultar estoque"
         createIcon="search"
@@ -436,9 +456,14 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
               Cadastre por tipo, registre entradas e saidas e acompanhe itens sem saldo.
             </p>
           </div>
-          <span className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)]">
-            Fluxo operacional
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)]">
+              Fluxo operacional
+            </span>
+            <span className="rounded-full border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--tone-info-fg)]">
+              Escopo por laboratório ativo
+            </span>
+          </div>
         </div>
         <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
           <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-2 text-[color:var(--color-muted)]">
@@ -482,7 +507,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         >
           <p className="flex items-center gap-2 font-semibold text-[color:var(--color-fg)]">
             <Icons.check className="h-4 w-4" aria-hidden="true" />
-            Adicionar consumível
+            Adicionar consumÃ­vel
           </p>
           <p className="mt-1 text-xs text-[color:var(--color-muted)]">Controle de descarte</p>
         </Link>
@@ -493,9 +518,9 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         >
           <p className="flex items-center gap-2 font-semibold text-[color:var(--color-fg)]">
             <Icons.chart className="h-4 w-4" aria-hidden="true" />
-            Registrar movimentação
+            Registrar movimentaÃ§Ã£o
           </p>
-          <p className="mt-1 text-xs text-[color:var(--color-muted)]">Entradas, saídas e ajustes</p>
+          <p className="mt-1 text-xs text-[color:var(--color-muted)]">Entradas, saÃ­das e ajustes</p>
         </Link>
 
         <Link
@@ -506,7 +531,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
             <Icons.search className="h-4 w-4" aria-hidden="true" />
             Itens com saldo zero
           </p>
-          <p className="mt-1 text-xs text-[color:var(--tone-danger-fg)]">Veja faltas para reposição</p>
+          <p className="mt-1 text-xs text-[color:var(--tone-danger-fg)]">Veja faltas para reposiÃ§Ã£o</p>
         </Link>
       </section>
 
@@ -514,7 +539,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         <MetricCard
           title="Itens cadastrados"
           value={String(itemCount.count ?? 0)}
-          hint="Catálogo de materiais"
+          hint="CatÃ¡logo de materiais"
           emphasis="info"
         />
         <MetricCard
@@ -524,9 +549,9 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
           emphasis="violet"
         />
         <MetricCard
-          title="Movimentações no mês"
+          title="MovimentaÃ§Ãµes no mÃªs"
           value={String(movimentacoesMesCount.count ?? 0)}
-          hint="Entradas, saídas e ajustes"
+          hint="Entradas, saÃ­das e ajustes"
           emphasis="warning"
         />
         <MetricCard
@@ -542,10 +567,10 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-                  Filtros de movimentação
+                  Filtros de movimentaÃ§Ã£o
                 </h2>
                 <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-                  Filtre por tipo, laboratório, item, vínculo com aula e período.
+                  Filtre por tipo, laboratÃ³rio, item, vÃ­nculo com aula e perÃ­odo.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -573,7 +598,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                 <Input
                   name="mov_q"
                   defaultValue={movementFilters.term}
-                  placeholder="Item, laboratório, turma ou técnico"
+                  placeholder="Item, laboratÃ³rio, turma ou tÃ©cnico"
                   className="h-11 min-w-0"
                 />
               </div>
@@ -589,19 +614,19 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                 >
                   <option value="all">Todos os tipos</option>
                   <option value="E">Entrada</option>
-                  <option value="S">Saída</option>
+                  <option value="S">SaÃ­da</option>
                   <option value="A">Ajuste</option>
                 </select>
               </div>
 
               <div className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-                  Laboratório
+                  LaboratÃ³rio
                 </label>
                 <FkAutocomplete
                   name="mov_lab"
                   defaultValue={selectedMovLabLookup}
-                  placeholder="Digite o laboratório (nome ou #ID)"
+                  placeholder="Digite o laboratÃ³rio (nome ou #ID)"
                   options={(laboratorios ?? []).map((lab) => lab.nome_lab + " | #" + lab.id_lab)}
                   className="h-11 min-w-0"
                 />
@@ -640,7 +665,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
 
               <div className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-                  Período
+                  PerÃ­odo
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <Input
@@ -696,7 +721,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                 Cadastros por categoria
               </h2>
               <p className="mt-2 text-sm text-[color:var(--color-muted)]">
-                Cada tipo possui página isolada para reduzir erros e facilitar o preenchimento.
+                Cada tipo possui pÃ¡gina isolada para reduzir erros e facilitar o preenchimento.
               </p>
 
               <div className="mt-4 space-y-2">
@@ -719,7 +744,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                   className="flex items-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] px-3 py-2 text-sm text-[color:var(--tone-success-fg)]"
                 >
                   <Icons.check className="h-4 w-4" aria-hidden="true" />
-                  Adicionar consumível
+                  Adicionar consumÃ­vel
                 </Link>
               </div>
             </Card>
@@ -733,7 +758,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
               }
             >
               <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-                Registrar movimentação
+                Registrar movimentaÃ§Ã£o
               </h2>
 
               <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
@@ -741,98 +766,26 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                   Entrada: soma no saldo.
                 </div>
                 <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-danger-border)] bg-[color:var(--tone-danger-bg)] px-3 py-2 text-[color:var(--tone-danger-fg)]">
-                  Saída: reduz o saldo.
+                  SaÃ­da: reduz o saldo.
                 </div>
                 <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-3 py-2 text-[color:var(--tone-warning-fg)]">
-                  Ajuste: exige direção + ou -.
+                  Ajuste: exige direÃ§Ã£o + ou -.
                 </div>
               </div>
               <div className="mt-2 rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-2 text-xs text-[color:var(--tone-info-fg)]">
-                Equipamentos não entram em movimentações de saldo.
+                Equipamentos nÃ£o entram em movimentaÃ§Ãµes de saldo.
               </div>
 
-              <form action={registerMovimentacaoEstoque} className="mt-4 space-y-3">
-                <div className="space-y-1">
-                  <FkAutocomplete
-                    name="lab_search"
-                    placeholder="Digite o laboratório (nome ou #ID)"
-                    options={(laboratorios ?? []).map((lab) => `${lab.nome_lab} | #${lab.id_lab}`)}
-                    required
-                  />
-                  <p className="px-1 text-xs text-[color:var(--color-muted)]">
-                    Digite para filtrar e selecione uma sugestão.
-                  </p>
-                </div>
-                <div className="space-y-1">
-                  <FkAutocomplete
-                    name="item_search"
-                    placeholder="Digite o item movimentável (nome ou #ID)"
-                    options={itensMovimentaveis.map(
-                      (item) =>
-                        `${item.nome_item} (${item.unidade_medida}) [${item.tipo_controle}] | #${item.id_item}`,
-                    )}
-                    required
-                  />
-                  <p className="px-1 text-xs text-[color:var(--color-muted)]">
-                    Itens com o mesmo nome podem ser diferenciados pelo #ID.
-                  </p>
-                </div>
-                {itensMovimentaveis.length === 0 ? (
-                  <p className="text-xs text-[color:var(--color-muted)]">
-                    Nenhum reagente/consumível disponível para movimentação.
-                  </p>
-                ) : null}
-
-                <div className="grid grid-cols-2 gap-3">
-                  <select
-                    name="tipo_movimentacao"
-                    className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-                    defaultValue="E"
-                    required
-                  >
-                    <option value="E">Entrada (E)</option>
-                    <option value="S">Saída (S)</option>
-                    <option value="A">Ajuste (A)</option>
-                  </select>
-                  <select
-                    name="direcao_ajuste"
-                    className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-                    defaultValue=""
-                  >
-                    <option value="">Direção do ajuste</option>
-                    <option value="+">+</option>
-                    <option value="-">-</option>
-                  </select>
-                </div>
-
-                <Input
-                  name="qtd_movimentacao"
-                  type="number"
-                  min="0.0001"
-                  step="0.0001"
-                  placeholder="Quantidade"
-                  required
-                />
-
-                <div className="space-y-1">
-                  <FkAutocomplete
-                    name="id_aula"
-                    placeholder="Aula vinculada (opcional) - digite nome ou #ID"
-                    options={aulaLookupOptions}
-                  />
-                </div>
-
-                <textarea
-                  name="observacao"
-                  className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm"
-                  placeholder="Observação (opcional)"
-                />
-
-                <Button type="submit" variant="secondary" className={"w-full " + subtleBlueButtonClass}>
-                  <Icons.check aria-hidden="true" className="h-5 w-5" />
-                  Registrar movimentação
-                </Button>
-              </form>
+              <StockMovementForm
+                action={registerMovimentacaoEstoque}
+                labs={(laboratorios ?? []).map((lab) => ({
+                  id_lab: lab.id_lab,
+                  nome_lab: lab.nome_lab,
+                }))}
+                items={movementItemOptions}
+                aulaOptions={aulaLookupOptions}
+                buttonClassName={subtleBlueButtonClass}
+              />
             </Card>
           </div>
 
@@ -848,7 +801,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                 <table className="min-w-full text-sm">
                   <thead>
                     <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
-                      <th className="px-2 py-2 font-medium">Laboratório</th>
+                      <th className="px-2 py-2 font-medium">LaboratÃ³rio</th>
                       <th className="px-2 py-2 font-medium">Item</th>
                       <th className="px-2 py-2 font-medium">Tipo</th>
                       <th className="px-2 py-2 font-medium">Quantidade</th>
@@ -886,7 +839,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
               </div>
             ) : (
               <p className="mt-4 text-sm text-[color:var(--color-muted)]">
-                Ainda não há saldos registrados.
+                Ainda nÃ£o hÃ¡ saldos registrados.
               </p>
             )}
           </Card>
@@ -894,7 +847,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
           <Card className="p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-                Últimas movimentações
+                Ãšltimas movimentaÃ§Ãµes
               </h2>
               <span className="text-sm text-[color:var(--color-muted)]">
                 {movimentacoes.length} registro(s)
@@ -903,7 +856,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
 
             {!selectedEstoque && movementFilters.idLab ? (
               <p className="mt-4 rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-3 py-2 text-sm text-[color:var(--tone-warning-fg)]">
-                O laboratório filtrado ainda não possui histórico de movimentação.
+                O laboratÃ³rio filtrado ainda nÃ£o possui histÃ³rico de movimentaÃ§Ã£o.
               </p>
             ) : null}
 
@@ -913,12 +866,12 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                   <thead>
                     <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
                       <th className="px-2 py-2 font-medium">Quando</th>
-                      <th className="px-2 py-2 font-medium">Laboratório</th>
+                      <th className="px-2 py-2 font-medium">LaboratÃ³rio</th>
                       <th className="px-2 py-2 font-medium">Item</th>
                       <th className="px-2 py-2 font-medium">Mov.</th>
                       <th className="px-2 py-2 font-medium">Qtd.</th>
                       <th className="px-2 py-2 font-medium">Aula</th>
-                      <th className="px-2 py-2 font-medium">Responsável</th>
+                      <th className="px-2 py-2 font-medium">ResponsÃ¡vel</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -972,7 +925,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                                 </p>
                               </>
                             ) : (
-                              <span className="text-[color:var(--color-muted)]">Sem vínculo</span>
+                              <span className="text-[color:var(--color-muted)]">Sem vÃ­nculo</span>
                             )}
                           </td>
                           <td className="px-2 py-3">{mov.tecnico?.nome_tec ?? "-"}</td>
@@ -984,7 +937,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
               </div>
             ) : (
               <p className="mt-4 text-sm text-[color:var(--color-muted)]">
-                Nenhuma movimentação encontrada para os filtros atuais.
+                Nenhuma movimentaÃ§Ã£o encontrada para os filtros atuais.
               </p>
             )}
           </Card>
@@ -993,3 +946,4 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
     </div>
   );
 }
+

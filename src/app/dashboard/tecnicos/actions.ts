@@ -15,6 +15,8 @@ const listPath = "/dashboard/tecnicos";
 function revalidate() {
   revalidatePath("/dashboard");
   revalidatePath(listPath);
+  revalidatePath("/dashboard/aulas");
+  revalidatePath("/dashboard/estoque");
 }
 
 export async function updateTecnico(formData: FormData) {
@@ -22,12 +24,12 @@ export async function updateTecnico(formData: FormData) {
 
   let idTec = 0;
   try {
-    idTec = asPositiveInt(formData.get("id_tec"), "técnico");
+    idTec = asPositiveInt(formData.get("id_tec"), "tecnico");
   } catch (error) {
     redirectWithFeedback(
       listPath,
       "error",
-      error instanceof Error ? error.message : "Técnico inválido.",
+      error instanceof Error ? error.message : "Tecnico invalido.",
     );
   }
 
@@ -39,7 +41,7 @@ export async function updateTecnico(formData: FormData) {
     redirectWithFeedback(
       `${listPath}/${idTec}`,
       "error",
-      "Informe o nome do técnico.",
+      "Informe o nome do tecnico.",
     );
   }
 
@@ -47,7 +49,7 @@ export async function updateTecnico(formData: FormData) {
     redirectWithFeedback(
       `${listPath}/${idTec}`,
       "error",
-      "Não é permitido desativar o próprio usuário logado.",
+      "Nao e permitido desativar o proprio usuario logado.",
     );
   }
 
@@ -71,12 +73,13 @@ export async function updateTecnico(formData: FormData) {
     redirectWithFeedback(
       `${listPath}/${idTec}`,
       "error",
-      currentTecnicoError?.message ?? "Técnico não encontrado.",
+      currentTecnicoError?.message ?? "Tecnico nao encontrado.",
     );
   }
 
   const wasActiveAdmin = Boolean(currentTecnico.is_admin && currentTecnico.ativo);
   const willBeActiveAdmin = Boolean(isAdmin && ativo);
+  const wasActive = Boolean(currentTecnico.ativo);
 
   if (wasActiveAdmin && !willBeActiveAdmin) {
     const { data: otherAdmins, error: otherAdminsError } = await supabase
@@ -99,7 +102,7 @@ export async function updateTecnico(formData: FormData) {
       redirectWithFeedback(
         `${listPath}/${idTec}`,
         "error",
-        "Não é permitido remover/desativar o último administrador ativo do sistema.",
+        "Nao e permitido remover/desativar o ultimo administrador ativo do sistema.",
       );
     }
   }
@@ -118,5 +121,23 @@ export async function updateTecnico(formData: FormData) {
   }
 
   revalidate();
-  redirectWithFeedback(listPath, "message", "Técnico atualizado com sucesso.");
+
+  if (wasActive && !ativo) {
+    redirectWithFeedback(
+      listPath,
+      "message",
+      "Tecnico desativado com sucesso. As aulas desse tecnico foram ocultadas.",
+    );
+  }
+
+  if (!wasActive && ativo) {
+    redirectWithFeedback(
+      listPath,
+      "message",
+      "Tecnico reativado com sucesso. As aulas desse tecnico voltaram a aparecer.",
+    );
+  }
+
+  redirectWithFeedback(listPath, "message", "Tecnico atualizado com sucesso.");
 }
+

@@ -10,6 +10,7 @@ type FkAutocompleteProps = Omit<InputProps, "type" | "list"> & {
   options: string[];
   emptyMessage?: string;
   maxVisibleOptions?: number;
+  onValueChange?: (value: string) => void;
 };
 
 function normalizeLookupText(value: string) {
@@ -24,8 +25,10 @@ export function FkAutocomplete({
   className,
   defaultValue,
   placeholder,
-  emptyMessage = "Nenhuma opção encontrada.",
+  emptyMessage = "Nenhuma opcao encontrada.",
   maxVisibleOptions = 8,
+  onValueChange,
+  onChange,
   onFocus,
   onBlur,
   onKeyDown,
@@ -65,11 +68,15 @@ export function FkAutocomplete({
     return () => document.removeEventListener("mousedown", onPointerDown);
   }, []);
 
-  const selectOption = React.useCallback((option: string) => {
-    setValue(option);
-    setIsOpen(false);
-    setActiveIndex(-1);
-  }, []);
+  const selectOption = React.useCallback(
+    (option: string) => {
+      setValue(option);
+      onValueChange?.(option);
+      setIsOpen(false);
+      setActiveIndex(-1);
+    },
+    [onValueChange],
+  );
 
   return (
     <div ref={rootRef} className="relative">
@@ -90,8 +97,10 @@ export function FkAutocomplete({
         }}
         onChange={(event) => {
           setValue(event.target.value);
+          onValueChange?.(event.target.value);
           setIsOpen(true);
           setActiveIndex(-1);
+          onChange?.(event);
         }}
         onKeyDown={(event) => {
           if (event.key === "ArrowDown") {
@@ -155,3 +164,4 @@ export function FkAutocomplete({
     </div>
   );
 }
+

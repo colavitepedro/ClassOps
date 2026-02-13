@@ -9,7 +9,6 @@ import {
   asPositiveInt,
   redirectWithFeedback,
 } from "@/lib/dashboard";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const listPath = "/dashboard/estoque/consulta";
@@ -129,15 +128,7 @@ export async function deleteItemEstoqueQuick(formData: FormData) {
     redirectWithFeedback(returnTo, "error", "Item de estoque não encontrado.");
   }
 
-  let privilegedClient: ReturnType<typeof createSupabaseAdminClient> | null = null;
-  try {
-    privilegedClient = createSupabaseAdminClient();
-  } catch {
-    privilegedClient = null;
-  }
-
-  // Prefer service-role delete to avoid RLS edge cases (ex.: movimentação feita por outro técnico/admin).
-  const client = privilegedClient ?? supabase;
+  const client = supabase;
 
   const { error: movError } = await client
     .from("movimentacao_estoque")
