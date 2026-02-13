@@ -16,9 +16,9 @@ interface AdminTopbarProps {
 }
 
 function resolveTitle(pathname: string) {
-  const match = dashboardNavItems.find(
-    (item) => pathname === item.href || pathname.startsWith(`${item.href}/`),
-  );
+  const match = dashboardNavItems
+    .filter((item) => pathname === item.href || pathname.startsWith(`${item.href}/`))
+    .sort((a, b) => b.href.length - a.href.length)[0];
   return match?.label ?? "Painel";
 }
 

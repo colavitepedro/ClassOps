@@ -10,6 +10,7 @@ import {
   asPositiveInt,
   redirectWithFeedback,
 } from "@/lib/dashboard";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const listPath = "/dashboard/aulas";
@@ -17,6 +18,8 @@ const listPath = "/dashboard/aulas";
 function revalidate() {
   revalidatePath("/dashboard");
   revalidatePath(listPath);
+  revalidatePath("/dashboard/estoque");
+  revalidatePath("/dashboard/estoque/consulta");
 }
 
 function validateTimeRange(inicio: string, fim: string, path: string) {
@@ -210,6 +213,29 @@ export async function deleteAula(formData: FormData) {
   const redirectPath = monthKey ? `${listPath}?mes=${monthKey}` : listPath;
 
   const supabase = await createSupabaseServerClient();
+  let privilegedClient: ReturnType<typeof createSupabaseAdminClient> | null = null;
+  try {
+    privilegedClient = createSupabaseAdminClient();
+  } catch {
+    privilegedClient = null;
+  }
+
+  // Defensive unlink to keep movements even in environments with legacy FK behavior.
+  const unlinkClient = privilegedClient ?? supabase;
+  const { error: unlinkError } = await unlinkClient
+    .from("movimentacao_estoque")
+    .update({ id_aula: null })
+    .eq("id_aula", idAula);
+
+  // If we do not have service role, allow the delete flow to continue and rely on FK ON DELETE SET NULL.
+  if (unlinkError && privilegedClient) {
+    redirectWithFeedback(
+      redirectPath,
+      "error",
+      "Nao foi possivel preservar os vinculos de estoque desta aula.",
+    );
+  }
+
   const { error } = await supabase.from("aula").delete().eq("id_aula", idAula);
 
   if (error) {
@@ -221,5 +247,9 @@ export async function deleteAula(formData: FormData) {
   }
 
   revalidate();
-  redirectWithFeedback(redirectPath, "message", "Aula excluída com sucesso.");
+  redirectWithFeedback(
+    redirectPath,
+    "message",
+    "Aula excluida com sucesso. Movimentacoes de estoque foram mantidas no historico.",
+  );
 }

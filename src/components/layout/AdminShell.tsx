@@ -45,7 +45,7 @@ export function AdminShell({ children, user, tecnicoNome, isAdmin }: AdminShellP
           className="fixed inset-0 z-30 hidden bg-black/40 peer-checked/drawer:block lg:hidden"
         />
 
-        <AdminSidebar tecnicoNome={tecnicoNome} isAdmin={isAdmin} />
+        <AdminSidebar isAdmin={isAdmin} />
 
         <div className="min-h-screen transition-[padding] duration-200 ease-out lg:pl-72 lg:peer-checked/collapse:pl-20">
           <AdminTopbar user={user} tecnicoNome={tecnicoNome} isAdmin={isAdmin} />

@@ -1,4 +1,4 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 
 import { CrudPageHeader } from "@/components/crud/CrudPageHeader";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
@@ -684,7 +684,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                       <ConfirmActionForm
                         action={deleteAula}
                         confirmTitle="Excluir aula?"
-                        confirmDescription="Confirme para remover o registro da aula."
+                        confirmDescription="Confirme para remover o registro da aula. As movimentacoes de estoque vinculadas serao mantidas no historico."
                         confirmLabel="Excluir"
                         cancelLabel="Cancelar"
                         tone="danger"
@@ -764,7 +764,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
                             <ConfirmActionForm
                               action={deleteAula}
                               confirmTitle="Excluir aula?"
-                              confirmDescription="Confirme para remover o registro da aula."
+                              confirmDescription="Confirme para remover o registro da aula. As movimentacoes de estoque vinculadas serao mantidas no historico."
                               confirmLabel="Excluir"
                               cancelLabel="Cancelar"
                               tone="danger"
@@ -794,3 +794,4 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
     </div>
   );
 }
+

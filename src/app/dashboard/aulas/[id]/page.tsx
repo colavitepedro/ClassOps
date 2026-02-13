@@ -207,7 +207,7 @@ export default async function AulaDetailsPage({ params, searchParams }: AulaDeta
             <ConfirmActionForm
               action={deleteAula}
               confirmTitle="Excluir esta aula?"
-              confirmDescription="Esta ação é permanente. Se existirem registros vinculados (ex.: movimentações de estoque), a exclusão pode falhar."
+              confirmDescription="Esta acao e permanente. As movimentacoes de estoque vinculadas serao preservadas no historico."
               confirmLabel="Excluir"
               cancelLabel="Cancelar"
               tone="danger"
@@ -395,3 +395,4 @@ export default async function AulaDetailsPage({ params, searchParams }: AulaDeta
     </div>
   );
 }
+

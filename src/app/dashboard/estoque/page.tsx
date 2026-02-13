@@ -1,4 +1,6 @@
-﻿import { CrudPageHeader } from "@/components/crud/CrudPageHeader";
+import Link from "next/link";
+
+import { CrudPageHeader } from "@/components/crud/CrudPageHeader";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { MetricCard } from "@/components/dashboard/MetricCard";
 import { CreateItemEstoqueForm } from "@/components/estoque/CreateItemEstoqueForm";
@@ -14,11 +16,48 @@ import { createItemEstoque, registerMovimentacaoEstoque } from "./actions";
 type SearchParams = Promise<{
   error?: string;
   message?: string;
+  mov_q?: string;
+  mov_tipo?: string;
+  mov_lab?: string;
+  mov_item?: string;
+  mov_aula?: string;
+  mov_inicio?: string;
+  mov_fim?: string;
 }>;
 
 interface EstoquePageProps {
   searchParams: SearchParams;
 }
+
+interface MovementRow {
+  id_movimentacao: number;
+  data_movimentacao: string;
+  tipo_movimentacao: "E" | "S" | "A";
+  direcao_ajuste: string | null;
+  qtd_movimentacao: number | string;
+  observacao: string | null;
+  tecnico: { nome_tec: string } | null;
+  aula: {
+    data_aula: string;
+    inicio_aula: string;
+    turma: { codigo_turma: string } | null;
+  } | null;
+  estoque_item: {
+    estoque: {
+      id_lab: number;
+      laboratorio: { nome_lab: string } | null;
+    } | null;
+    item: {
+      id_item: number;
+      nome_item: string;
+      unidade_medida: string;
+      tipo_controle: "A" | "B" | "C";
+    } | null;
+  } | null;
+}
+
+type MovementTypeFilter = "all" | "E" | "S" | "A";
+type MovementAulaFilter = "all" | "with" | "without";
 
 function monthStartIso() {
   const now = new Date();
@@ -50,7 +89,7 @@ function movementTag(tipo: "E" | "S" | "A", direcao: string | null) {
 
   if (tipo === "S") {
     return {
-      label: "Saída",
+      label: "Saida",
       className:
         "border-[color:var(--tone-danger-border)] bg-[color:var(--tone-danger-bg)] text-[color:var(--tone-danger-fg)]",
     };
@@ -81,10 +120,59 @@ function itemTypeTag(tipo: "A" | "B" | "C") {
   }
 
   return {
-    label: "Consumível",
+    label: "Consumivel",
     className:
       "border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] text-[color:var(--tone-success-fg)]",
   };
+}
+
+function parseMovementType(value: string | undefined): MovementTypeFilter {
+  if (value === "E" || value === "S" || value === "A") {
+    return value;
+  }
+  return "all" as const;
+}
+
+function parseMovementAula(value: string | undefined): MovementAulaFilter {
+  if (value === "with" || value === "without") {
+    return value;
+  }
+  return "all" as const;
+}
+
+function parseOptionalPositiveInt(value: string | undefined) {
+  const parsed = Number(value);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    return null;
+  }
+  return parsed;
+}
+
+function parseIsoDate(value: string | undefined) {
+  if (!value) {
+    return null;
+  }
+
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return null;
+  }
+
+  return value;
+}
+
+function movementSearchText(row: MovementRow) {
+  const text = [
+    row.estoque_item?.item?.nome_item,
+    row.estoque_item?.estoque?.laboratorio?.nome_lab,
+    row.tecnico?.nome_tec,
+    row.aula?.turma?.codigo_turma,
+    row.observacao,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .toLowerCase();
+
+  return text;
 }
 
 export default async function EstoquePage({ searchParams }: EstoquePageProps) {
@@ -93,12 +181,22 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
   const supabase = await createSupabaseServerClient();
   const monthStart = monthStartIso();
 
+  const movementFilters = {
+    term: (params.mov_q ?? "").trim(),
+    tipo: parseMovementType(params.mov_tipo),
+    idLab: parseOptionalPositiveInt(params.mov_lab),
+    idItem: parseOptionalPositiveInt(params.mov_item),
+    aula: parseMovementAula(params.mov_aula),
+    dataInicio: parseIsoDate(params.mov_inicio),
+    dataFim: parseIsoDate(params.mov_fim),
+  };
+
   const [
     { data: laboratorios },
     { data: itens },
     { data: aulas },
     { data: saldos },
-    { data: movimentacoes },
+    { data: estoques },
     itemCount,
     labsComEstoqueCount,
     movimentacoesMesCount,
@@ -119,13 +217,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         "id_estoque, id_item, quantidade_atual, estoque:id_estoque(id_lab, laboratorio:id_lab(nome_lab)), item:id_item(nome_item, unidade_medida, tipo_controle)",
       )
       .order("id_estoque", { ascending: false }),
-    supabase
-      .from("movimentacao_estoque")
-      .select(
-        "id_movimentacao, data_movimentacao, tipo_movimentacao, direcao_ajuste, qtd_movimentacao, observacao, tecnico:id_tec(nome_tec), aula:id_aula(data_aula,inicio_aula,turma:id_turma(codigo_turma)), estoque_item:fk_mov_estoque_item(estoque:id_estoque(id_lab,laboratorio:id_lab(nome_lab)), item:id_item(nome_item,unidade_medida,tipo_controle))",
-      )
-      .order("data_movimentacao", { ascending: false })
-      .limit(40),
+    supabase.from("estoque").select("id_estoque, id_lab"),
     supabase.from("item_estoque").select("id_item", { head: true, count: "exact" }),
     supabase.from("estoque").select("id_estoque", { head: true, count: "exact" }),
     supabase
@@ -142,11 +234,100 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
     (item) => item.tipo_controle !== "A",
   );
 
+  const estoqueByLab = new Map((estoques ?? []).map((row) => [row.id_lab, row.id_estoque]));
+  const selectedEstoque = movementFilters.idLab
+    ? (estoqueByLab.get(movementFilters.idLab) ?? null)
+    : null;
+
+  let movimentacoesRaw: MovementRow[] = [];
+
+  if (!movementFilters.idLab || selectedEstoque) {
+    let movementRequest = supabase
+      .from("movimentacao_estoque")
+      .select(
+        "id_movimentacao, data_movimentacao, tipo_movimentacao, direcao_ajuste, qtd_movimentacao, observacao, tecnico:id_tec(nome_tec), aula:id_aula(data_aula,inicio_aula,turma:id_turma(codigo_turma)), estoque_item:fk_mov_estoque_item(estoque:id_estoque(id_lab,laboratorio:id_lab(nome_lab)), item:id_item(id_item,nome_item,unidade_medida,tipo_controle))",
+      )
+      .order("data_movimentacao", { ascending: false })
+      .limit(250);
+
+    if (selectedEstoque) {
+      movementRequest = movementRequest.eq("id_estoque", selectedEstoque);
+    }
+
+    if (movementFilters.tipo !== "all") {
+      movementRequest = movementRequest.eq("tipo_movimentacao", movementFilters.tipo);
+    }
+
+    if (movementFilters.idItem) {
+      movementRequest = movementRequest.eq("id_item", movementFilters.idItem);
+    }
+
+    if (movementFilters.aula === "with") {
+      movementRequest = movementRequest.not("id_aula", "is", null);
+    } else if (movementFilters.aula === "without") {
+      movementRequest = movementRequest.is("id_aula", null);
+    }
+
+    if (movementFilters.dataInicio) {
+      movementRequest = movementRequest.gte(
+        "data_movimentacao",
+        `${movementFilters.dataInicio}T00:00:00`,
+      );
+    }
+
+    if (movementFilters.dataFim) {
+      movementRequest = movementRequest.lte(
+        "data_movimentacao",
+        `${movementFilters.dataFim}T23:59:59.999`,
+      );
+    }
+
+    const { data: movementData } = await movementRequest;
+    movimentacoesRaw = (movementData ?? []) as MovementRow[];
+  }
+
+  const termLower = movementFilters.term.toLowerCase();
+  const movimentacoes = termLower
+    ? movimentacoesRaw.filter((row) => movementSearchText(row).includes(termLower))
+    : movimentacoesRaw;
+
+  const activeFilterLabels: string[] = [];
+  if (movementFilters.term) {
+    activeFilterLabels.push(`Busca: ${movementFilters.term}`);
+  }
+  if (movementFilters.tipo !== "all") {
+    activeFilterLabels.push(
+      `Tipo: ${movementTag(movementFilters.tipo, null).label}`,
+    );
+  }
+  if (movementFilters.idLab) {
+    const labName = laboratorios?.find((lab) => lab.id_lab === movementFilters.idLab)?.nome_lab;
+    activeFilterLabels.push(`Laboratorio: ${labName ?? movementFilters.idLab}`);
+  }
+  if (movementFilters.idItem) {
+    const itemName = itens?.find((item) => item.id_item === movementFilters.idItem)?.nome_item;
+    activeFilterLabels.push(`Item: ${itemName ?? movementFilters.idItem}`);
+  }
+  if (movementFilters.aula === "with") {
+    activeFilterLabels.push("Com aula vinculada");
+  }
+  if (movementFilters.aula === "without") {
+    activeFilterLabels.push("Sem aula vinculada");
+  }
+  if (movementFilters.dataInicio) {
+    activeFilterLabels.push(`De: ${movementFilters.dataInicio}`);
+  }
+  if (movementFilters.dataFim) {
+    activeFilterLabels.push(`Ate: ${movementFilters.dataFim}`);
+  }
+
+  const hasFilters = activeFilterLabels.length > 0;
+
   return (
     <div className="space-y-6">
       <CrudPageHeader
         title="Estoque"
-        description="Controle entradas, saídas e ajustes com saldo automático por laboratório."
+        description="Controle entradas, saidas e ajustes com saldo automatico por laboratorio."
         createHref="/dashboard/estoque/consulta"
         createLabel="Consultar estoque"
         createIcon="search"
@@ -157,18 +338,18 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         <div className="bg-gradient-to-r from-sky-600 via-indigo-600 to-emerald-600 px-5 py-5 text-white sm:px-6">
           <h2 className="text-xl font-semibold">Painel de Estoque Operacional</h2>
           <p className="mt-1 text-sm text-white/90">
-            Fluxo recomendado: 1) escolha o tipo de item, 2) cadastre, 3) registre movimentações.
+            Fluxo recomendado: 1) escolha o tipo de item, 2) cadastre, 3) registre movimentacoes.
           </p>
         </div>
         <div className="grid gap-3 bg-[color:var(--color-surface-muted)] px-5 py-4 text-xs sm:grid-cols-3 sm:px-6">
           <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-2 text-[color:var(--tone-info-fg)]">
-            Equipamento: cadastro patrimonial, sem movimentação de saldo.
+            Equipamento: cadastro patrimonial, sem movimentacao de saldo.
           </div>
           <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-3 py-2 text-[color:var(--tone-warning-fg)]">
             Reagente: validade, risco e identificadores.
           </div>
           <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] px-3 py-2 text-[color:var(--tone-success-fg)]">
-            Consumível: tipo e informação de descarte.
+            Consumivel: tipo e informacao de descarte.
           </div>
         </div>
       </Card>
@@ -177,7 +358,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         <MetricCard
           title="Itens cadastrados"
           value={String(itemCount.count ?? 0)}
-          hint="Catálogo de materiais"
+          hint="Catalogo de materiais"
           emphasis="info"
         />
         <MetricCard
@@ -187,9 +368,9 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
           emphasis="violet"
         />
         <MetricCard
-          title="Movimentações no mês"
+          title="Movimentacoes no mes"
           value={String(movimentacoesMesCount.count ?? 0)}
-          hint="Entradas, saídas e ajustes"
+          hint="Entradas, saidas e ajustes"
           emphasis="warning"
         />
         <MetricCard
@@ -200,268 +381,404 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         />
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-2">
-        <Card className="p-5 sm:p-6">
-          <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-            Cadastro de item
-          </h2>
-          <p className="mt-2 text-sm text-[color:var(--color-muted)]">
-            Itens criados aqui ficam visíveis apenas para o seu usuário (o administrador tem acesso total).
-          </p>
-          <CreateItemEstoqueForm action={createItemEstoque} />
-        </Card>
-
-        <Card className="p-5 sm:p-6">
-          <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-            Registrar movimentação
-          </h2>
-
-          <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
-            <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] px-3 py-2 text-[color:var(--tone-success-fg)]">
-              Entrada: soma no saldo.
+      <div className="grid gap-6 2xl:grid-cols-[300px_minmax(0,1fr)]">
+        <aside className="space-y-4">
+          <Card className="p-5 2xl:sticky 2xl:top-24">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-base font-semibold text-[color:var(--color-fg)]">Filtros de movimentacao</h2>
+              <span className="text-xs text-[color:var(--color-muted)]">
+                {movimentacoes.length} registro(s)
+              </span>
             </div>
-            <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-danger-border)] bg-[color:var(--tone-danger-bg)] px-3 py-2 text-[color:var(--tone-danger-fg)]">
-              Saída: reduz o saldo.
-            </div>
-            <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-3 py-2 text-[color:var(--tone-warning-fg)]">
-              Ajuste: exige direção + ou -.
-            </div>
-          </div>
-          <div className="mt-2 rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-2 text-xs text-[color:var(--tone-info-fg)]">
-            Equipamentos não entram em movimentações de saldo.
-          </div>
 
-          <form action={registerMovimentacaoEstoque} className="mt-4 space-y-3">
-            <select
-              name="id_lab"
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-              defaultValue=""
-              required
+            <form action="/dashboard/estoque" method="get" className="mt-4 space-y-3">
+              <Input
+                name="mov_q"
+                defaultValue={movementFilters.term}
+                placeholder="Buscar item, lab, turma, tecnico"
+              />
+
+              <select
+                name="mov_tipo"
+                defaultValue={movementFilters.tipo}
+                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+              >
+                <option value="all">Todos os tipos</option>
+                <option value="E">Entrada</option>
+                <option value="S">Saida</option>
+                <option value="A">Ajuste</option>
+              </select>
+
+              <select
+                name="mov_lab"
+                defaultValue={movementFilters.idLab ? String(movementFilters.idLab) : ""}
+                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+              >
+                <option value="">Todos os laboratorios</option>
+                {laboratorios?.map((lab) => (
+                  <option key={lab.id_lab} value={lab.id_lab}>
+                    {lab.nome_lab}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                name="mov_item"
+                defaultValue={movementFilters.idItem ? String(movementFilters.idItem) : ""}
+                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+              >
+                <option value="">Todos os itens</option>
+                {itens?.map((item) => (
+                  <option key={item.id_item} value={item.id_item}>
+                    {item.nome_item} ({item.unidade_medida})
+                  </option>
+                ))}
+              </select>
+
+              <select
+                name="mov_aula"
+                defaultValue={movementFilters.aula}
+                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+              >
+                <option value="all">Com e sem aula</option>
+                <option value="with">Somente com aula</option>
+                <option value="without">Somente sem aula</option>
+              </select>
+
+              <div className="grid grid-cols-2 gap-2">
+                <Input
+                  name="mov_inicio"
+                  type="date"
+                  defaultValue={movementFilters.dataInicio ?? ""}
+                  className="h-11"
+                />
+                <Input
+                  name="mov_fim"
+                  type="date"
+                  defaultValue={movementFilters.dataFim ?? ""}
+                  className="h-11"
+                />
+              </div>
+
+              <Button type="submit" className="w-full">
+                <Icons.filter aria-hidden="true" className="h-5 w-5" />
+                Aplicar filtros
+              </Button>
+            </form>
+
+            <Link
+              href="/dashboard/estoque"
+              className="mt-3 inline-flex text-sm text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)] hover:underline"
             >
-              <option value="" disabled>
-                Selecione o laboratório
-              </option>
-              {laboratorios?.map((lab) => (
-                <option key={lab.id_lab} value={lab.id_lab}>
-                  {lab.nome_lab}
-                </option>
-              ))}
-            </select>
-            <select
-              name="id_item"
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-              defaultValue=""
-              required
+              Limpar filtros
+            </Link>
+
+            {hasFilters ? (
+              <div className="mt-4 space-y-2 border-t border-[color:var(--color-border)] pt-3">
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)]">
+                  Filtros ativos
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {activeFilterLabels.map((label) => (
+                    <span
+                      key={label}
+                      className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-2 py-0.5 text-[11px] text-[color:var(--color-muted)]"
+                    >
+                      {label}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+          </Card>
+
+          <Card className="p-4 text-sm">
+            <p className="font-semibold text-[color:var(--color-fg)]">Consulta detalhada</p>
+            <p className="mt-1 text-[color:var(--color-muted)]">
+              Use a tela de consulta para visualizar saldo zero, editar itens e ajustar estoque por categoria.
+            </p>
+            <Link
+              href="/dashboard/estoque/consulta"
+              className="mt-3 inline-flex items-center gap-2 text-[color:var(--tone-info-fg)] hover:underline"
             >
-              <option value="" disabled>
-                Selecione o item movimentável
-              </option>
-              {itensMovimentaveis.map((item) => (
-                <option key={item.id_item} value={item.id_item}>
-                  {item.nome_item} ({item.unidade_medida}) [{item.tipo_controle}]
-                </option>
-              ))}
-            </select>
-            {itensMovimentaveis.length === 0 ? (
-              <p className="text-xs text-[color:var(--color-muted)]">
-                Nenhum reagente/consumível disponível para movimentação.
+              <Icons.search aria-hidden="true" className="h-4 w-4" />
+              Abrir consulta de estoque
+            </Link>
+          </Card>
+        </aside>
+
+        <div className="space-y-6">
+          <div className="grid gap-6 xl:grid-cols-2">
+            <Card className="p-5 sm:p-6">
+              <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+                Cadastro de item
+              </h2>
+              <p className="mt-2 text-sm text-[color:var(--color-muted)]">
+                Itens criados aqui ficam visiveis apenas para o seu usuario (o administrador tem acesso total).
+              </p>
+              <CreateItemEstoqueForm action={createItemEstoque} />
+            </Card>
+
+            <Card className="p-5 sm:p-6">
+              <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+                Registrar movimentacao
+              </h2>
+
+              <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
+                <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] px-3 py-2 text-[color:var(--tone-success-fg)]">
+                  Entrada: soma no saldo.
+                </div>
+                <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-danger-border)] bg-[color:var(--tone-danger-bg)] px-3 py-2 text-[color:var(--tone-danger-fg)]">
+                  Saida: reduz o saldo.
+                </div>
+                <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-3 py-2 text-[color:var(--tone-warning-fg)]">
+                  Ajuste: exige direcao + ou -.
+                </div>
+              </div>
+              <div className="mt-2 rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-2 text-xs text-[color:var(--tone-info-fg)]">
+                Equipamentos nao entram em movimentacoes de saldo.
+              </div>
+
+              <form action={registerMovimentacaoEstoque} className="mt-4 space-y-3">
+                <select
+                  name="id_lab"
+                  className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+                  defaultValue=""
+                  required
+                >
+                  <option value="" disabled>
+                    Selecione o laboratorio
+                  </option>
+                  {laboratorios?.map((lab) => (
+                    <option key={lab.id_lab} value={lab.id_lab}>
+                      {lab.nome_lab}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  name="id_item"
+                  className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+                  defaultValue=""
+                  required
+                >
+                  <option value="" disabled>
+                    Selecione o item movimentavel
+                  </option>
+                  {itensMovimentaveis.map((item) => (
+                    <option key={item.id_item} value={item.id_item}>
+                      {item.nome_item} ({item.unidade_medida}) [{item.tipo_controle}]
+                    </option>
+                  ))}
+                </select>
+                {itensMovimentaveis.length === 0 ? (
+                  <p className="text-xs text-[color:var(--color-muted)]">
+                    Nenhum reagente/consumivel disponivel para movimentacao.
+                  </p>
+                ) : null}
+
+                <div className="grid grid-cols-2 gap-3">
+                  <select
+                    name="tipo_movimentacao"
+                    className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+                    defaultValue="E"
+                    required
+                  >
+                    <option value="E">Entrada (E)</option>
+                    <option value="S">Saida (S)</option>
+                    <option value="A">Ajuste (A)</option>
+                  </select>
+                  <select
+                    name="direcao_ajuste"
+                    className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+                    defaultValue=""
+                  >
+                    <option value="">Direcao do ajuste</option>
+                    <option value="+">+</option>
+                    <option value="-">-</option>
+                  </select>
+                </div>
+
+                <Input
+                  name="qtd_movimentacao"
+                  type="number"
+                  min="0.0001"
+                  step="0.0001"
+                  placeholder="Quantidade"
+                  required
+                />
+
+                <select
+                  name="id_aula"
+                  className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+                  defaultValue=""
+                >
+                  <option value="">Sem vinculo com aula</option>
+                  {aulas?.map((aula) => (
+                    <option key={aula.id_aula} value={aula.id_aula}>
+                      #{aula.id_aula} - {aula.turma?.codigo_turma ?? "Turma"} | {aula.data_aula} {aula.inicio_aula.slice(0, 5)}
+                    </option>
+                  ))}
+                </select>
+
+                <textarea
+                  name="observacao"
+                  className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm"
+                  placeholder="Observacao (opcional)"
+                />
+
+                <Button type="submit" className="w-full">
+                  <Icons.check aria-hidden="true" className="h-5 w-5" />
+                  Registrar movimentacao
+                </Button>
+              </form>
+            </Card>
+          </div>
+
+          <Card className="p-5 sm:p-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Saldo atual</h2>
+              <span className="text-sm text-[color:var(--color-muted)]">
+                {saldos?.length ?? 0} registros
+              </span>
+            </div>
+            {saldos && saldos.length > 0 ? (
+              <div className="mt-4 overflow-x-auto">
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
+                      <th className="px-2 py-2 font-medium">Laboratorio</th>
+                      <th className="px-2 py-2 font-medium">Item</th>
+                      <th className="px-2 py-2 font-medium">Tipo</th>
+                      <th className="px-2 py-2 font-medium">Quantidade</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {saldos.map((saldo, idx) => {
+                      const tipo = itemTypeTag(saldo.item?.tipo_controle ?? "C");
+
+                      return (
+                        <tr
+                          key={`${saldo.id_estoque}-${saldo.id_item}-${idx}`}
+                          className="border-b border-[color:var(--color-border)] last:border-b-0"
+                        >
+                          <td className="px-2 py-3">{saldo.estoque?.laboratorio?.nome_lab ?? "-"}</td>
+                          <td className="px-2 py-3">
+                            {saldo.item?.nome_item ?? "-"}
+                            <span className="ml-2 text-xs text-[color:var(--color-muted)]">
+                              ({saldo.item?.unidade_medida ?? "-"})
+                            </span>
+                          </td>
+                          <td className="px-2 py-3">
+                            <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${tipo.className}`}>
+                              {tipo.label}
+                            </span>
+                          </td>
+                          <td className="px-2 py-3 font-semibold">
+                            {formatNumber(Number(saldo.quantidade_atual ?? 0))}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-[color:var(--color-muted)]">
+                Ainda nao ha saldos registrados.
+              </p>
+            )}
+          </Card>
+
+          <Card className="p-5 sm:p-6">
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+                Ultimas movimentacoes
+              </h2>
+              <span className="text-sm text-[color:var(--color-muted)]">
+                {movimentacoes.length} registro(s)
+              </span>
+            </div>
+
+            {!selectedEstoque && movementFilters.idLab ? (
+              <p className="mt-4 rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-3 py-2 text-sm text-[color:var(--tone-warning-fg)]">
+                O laboratorio filtrado ainda nao possui historico de movimentacao.
               </p>
             ) : null}
 
-            <div className="grid grid-cols-2 gap-3">
-              <select
-                name="tipo_movimentacao"
-                className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-                defaultValue="E"
-                required
-              >
-                <option value="E">Entrada (E)</option>
-                <option value="S">Saída (S)</option>
-                <option value="A">Ajuste (A)</option>
-              </select>
-              <select
-                name="direcao_ajuste"
-                className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-                defaultValue=""
-              >
-                <option value="">Direção do ajuste</option>
-                <option value="+">+</option>
-                <option value="-">-</option>
-              </select>
-            </div>
+            {movimentacoes.length > 0 ? (
+              <div className="mt-4 overflow-x-auto">
+                <table className="min-w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
+                      <th className="px-2 py-2 font-medium">Quando</th>
+                      <th className="px-2 py-2 font-medium">Laboratorio</th>
+                      <th className="px-2 py-2 font-medium">Item</th>
+                      <th className="px-2 py-2 font-medium">Mov.</th>
+                      <th className="px-2 py-2 font-medium">Qtd.</th>
+                      <th className="px-2 py-2 font-medium">Aula</th>
+                      <th className="px-2 py-2 font-medium">Responsavel</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {movimentacoes.map((mov) => {
+                      const movement = movementTag(
+                        mov.tipo_movimentacao,
+                        mov.direcao_ajuste,
+                      );
+                      const itemType = itemTypeTag(
+                        mov.estoque_item?.item?.tipo_controle ?? "C",
+                      );
 
-            <Input
-              name="qtd_movimentacao"
-              type="number"
-              min="0.0001"
-              step="0.0001"
-              placeholder="Quantidade"
-              required
-            />
-
-            <select
-              name="id_aula"
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-              defaultValue=""
-            >
-              <option value="">Sem vínculo com aula</option>
-              {aulas?.map((aula) => (
-                <option key={aula.id_aula} value={aula.id_aula}>
-                  #{aula.id_aula} - {aula.turma?.codigo_turma ?? "Turma"} | {aula.data_aula} {aula.inicio_aula.slice(0, 5)}
-                </option>
-              ))}
-            </select>
-
-            <textarea
-              name="observacao"
-              className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm"
-              placeholder="Observação (opcional)"
-            />
-
-            <Button type="submit" className="w-full">
-              <Icons.check aria-hidden="true" className="h-5 w-5" />
-              Registrar movimentação
-            </Button>
-          </form>
-        </Card>
+                      return (
+                        <tr
+                          key={mov.id_movimentacao}
+                          className="border-b border-[color:var(--color-border)] last:border-b-0"
+                        >
+                          <td className="px-2 py-3">{formatDateTime(mov.data_movimentacao)}</td>
+                          <td className="px-2 py-3">
+                            {mov.estoque_item?.estoque?.laboratorio?.nome_lab ?? "-"}
+                          </td>
+                          <td className="px-2 py-3">
+                            {mov.estoque_item?.item?.nome_item ?? "-"}
+                            <span className="ml-2 text-xs text-[color:var(--color-muted)]">
+                              ({mov.estoque_item?.item?.unidade_medida ?? "-"})
+                            </span>
+                            <span
+                              className={`ml-2 inline-flex rounded-full border px-2 py-0.5 text-[10px] ${itemType.className}`}
+                            >
+                              {itemType.label}
+                            </span>
+                          </td>
+                          <td className="px-2 py-3">
+                            <span
+                              className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${movement.className}`}
+                            >
+                              {movement.label}
+                            </span>
+                          </td>
+                          <td className="px-2 py-3 font-semibold">
+                            {formatNumber(Number(mov.qtd_movimentacao ?? 0))}
+                          </td>
+                          <td className="px-2 py-3">
+                            {mov.aula
+                              ? `${mov.aula.turma?.codigo_turma ?? "Turma"} | ${mov.aula.data_aula}`
+                              : "-"}
+                          </td>
+                          <td className="px-2 py-3">{mov.tecnico?.nome_tec ?? "-"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="mt-4 text-sm text-[color:var(--color-muted)]">
+                Nenhuma movimentacao encontrada para os filtros atuais.
+              </p>
+            )}
+          </Card>
+        </div>
       </div>
-
-      <Card className="p-5 sm:p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Saldo atual</h2>
-          <span className="text-sm text-[color:var(--color-muted)]">
-            {saldos?.length ?? 0} registros
-          </span>
-        </div>
-        {saldos && saldos.length > 0 ? (
-          <div className="mt-4 overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
-                  <th className="px-2 py-2 font-medium">Laboratório</th>
-                  <th className="px-2 py-2 font-medium">Item</th>
-                  <th className="px-2 py-2 font-medium">Tipo</th>
-                  <th className="px-2 py-2 font-medium">Quantidade</th>
-                </tr>
-              </thead>
-              <tbody>
-                {saldos.map((saldo, idx) => {
-                  const tipo = itemTypeTag(saldo.item?.tipo_controle ?? "C");
-
-                  return (
-                    <tr
-                      key={`${saldo.id_estoque}-${saldo.id_item}-${idx}`}
-                      className="border-b border-[color:var(--color-border)] last:border-b-0"
-                    >
-                      <td className="px-2 py-3">{saldo.estoque?.laboratorio?.nome_lab ?? "-"}</td>
-                      <td className="px-2 py-3">
-                        {saldo.item?.nome_item ?? "-"}
-                        <span className="ml-2 text-xs text-[color:var(--color-muted)]">
-                          ({saldo.item?.unidade_medida ?? "-"})
-                        </span>
-                      </td>
-                      <td className="px-2 py-3">
-                        <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${tipo.className}`}>
-                          {tipo.label}
-                        </span>
-                      </td>
-                      <td className="px-2 py-3 font-semibold">
-                        {formatNumber(Number(saldo.quantidade_atual ?? 0))}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="mt-4 text-sm text-[color:var(--color-muted)]">
-            Ainda não há saldos registrados.
-          </p>
-        )}
-      </Card>
-
-      <Card className="p-5 sm:p-6">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-            Últimas movimentações
-          </h2>
-          <span className="text-sm text-[color:var(--color-muted)]">
-            {movimentacoes?.length ?? 0} registros
-          </span>
-        </div>
-        {movimentacoes && movimentacoes.length > 0 ? (
-          <div className="mt-4 overflow-x-auto">
-            <table className="min-w-full text-sm">
-              <thead>
-                <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
-                  <th className="px-2 py-2 font-medium">Quando</th>
-                  <th className="px-2 py-2 font-medium">Laboratório</th>
-                  <th className="px-2 py-2 font-medium">Item</th>
-                  <th className="px-2 py-2 font-medium">Mov.</th>
-                  <th className="px-2 py-2 font-medium">Qtd.</th>
-                  <th className="px-2 py-2 font-medium">Aula</th>
-                  <th className="px-2 py-2 font-medium">Responsável</th>
-                </tr>
-              </thead>
-              <tbody>
-                {movimentacoes.map((mov) => {
-                  const movement = movementTag(
-                    mov.tipo_movimentacao,
-                    mov.direcao_ajuste,
-                  );
-                  const itemType = itemTypeTag(
-                    mov.estoque_item?.item?.tipo_controle ?? "C",
-                  );
-
-                  return (
-                    <tr
-                      key={mov.id_movimentacao}
-                      className="border-b border-[color:var(--color-border)] last:border-b-0"
-                    >
-                      <td className="px-2 py-3">{formatDateTime(mov.data_movimentacao)}</td>
-                      <td className="px-2 py-3">
-                        {mov.estoque_item?.estoque?.laboratorio?.nome_lab ?? "-"}
-                      </td>
-                      <td className="px-2 py-3">
-                        {mov.estoque_item?.item?.nome_item ?? "-"}
-                        <span className="ml-2 text-xs text-[color:var(--color-muted)]">
-                          ({mov.estoque_item?.item?.unidade_medida ?? "-"})
-                        </span>
-                        <span
-                          className={`ml-2 inline-flex rounded-full border px-2 py-0.5 text-[10px] ${itemType.className}`}
-                        >
-                          {itemType.label}
-                        </span>
-                      </td>
-                      <td className="px-2 py-3">
-                        <span
-                          className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${movement.className}`}
-                        >
-                          {movement.label}
-                        </span>
-                      </td>
-                      <td className="px-2 py-3 font-semibold">
-                        {formatNumber(Number(mov.qtd_movimentacao ?? 0))}
-                      </td>
-                      <td className="px-2 py-3">
-                        {mov.aula
-                          ? `${mov.aula.turma?.codigo_turma ?? "Turma"} | ${mov.aula.data_aula}`
-                          : "-"}
-                      </td>
-                      <td className="px-2 py-3">{mov.tecnico?.nome_tec ?? "-"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="mt-4 text-sm text-[color:var(--color-muted)]">
-            Nenhuma movimentação registrada.
-          </p>
-        )}
-      </Card>
     </div>
   );
 }
