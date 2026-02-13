@@ -41,8 +41,17 @@ function isMissingColorColumnError(message: string | undefined) {
   return (message ?? "").toLowerCase().includes("cor_hex");
 }
 
+function resolveCreatePath(formData: FormData) {
+  const raw = asOptionalString(formData.get("return_to"));
+  if (!raw || !raw.startsWith("/dashboard/aulas")) {
+    return listPath;
+  }
+  return raw;
+}
+
 export async function createAula(formData: FormData) {
   await requireTecnico();
+  const createPath = resolveCreatePath(formData);
 
   let idTurma: number | null = null;
   let idLab: number | null = null;
@@ -52,7 +61,7 @@ export async function createAula(formData: FormData) {
     corHex = asHexColor(formData.get("cor_hex"), "cor da aula");
   } catch (error) {
     redirectWithFeedback(
-      listPath,
+      createPath,
       "error",
       error instanceof Error ? error.message : "Dados da aula inválidos.",
     );
@@ -64,10 +73,10 @@ export async function createAula(formData: FormData) {
   const observacoes = asOptionalString(formData.get("observacoes"));
 
   if (!dataAula) {
-    redirectWithFeedback(listPath, "error", "Informe a data da aula.");
+    redirectWithFeedback(createPath, "error", "Informe a data da aula.");
   }
 
-  validateTimeRange(inicioAula, fimAula, listPath);
+  validateTimeRange(inicioAula, fimAula, createPath);
 
   const supabase = await createSupabaseServerClient();
   try {
@@ -91,14 +100,14 @@ export async function createAula(formData: FormData) {
     });
   } catch (error) {
     redirectWithFeedback(
-      listPath,
+      createPath,
       "error",
       error instanceof Error ? error.message : "Turma/laboratório inválido.",
     );
   }
 
   if (!idTurma || !idLab) {
-    redirectWithFeedback(listPath, "error", "Informe turma e laboratório.");
+    redirectWithFeedback(createPath, "error", "Informe turma e laboratório.");
   }
 
   const payloadWithColor = {
@@ -130,7 +139,7 @@ export async function createAula(formData: FormData) {
   }
 
   if (error) {
-    redirectWithFeedback(listPath, "error", error.message);
+    redirectWithFeedback(createPath, "error", error.message);
   }
 
   revalidate();

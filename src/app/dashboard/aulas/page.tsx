@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
+import { Input } from "@/components/ui/input";
 import { requireTecnico } from "@/lib/auth";
 import { parseIdTokenFromLookup } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -16,7 +17,7 @@ import {
   type TurmaLabelInput,
 } from "@/lib/turma-label";
 
-import { createAula, deleteAula } from "./actions";
+import { deleteAula } from "./actions";
 
 type SearchParams = Promise<{
   error?: string;
@@ -192,6 +193,9 @@ async function fetchAulas(
 
 const weekDays = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 
+const subtleBlueButtonClass =
+  "border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)] shadow-sm hover:border-[color:var(--tone-info-border)] hover:bg-[color:var(--tone-info-bg)] hover:text-[color:var(--tone-info-fg)] hover:brightness-95 hover:shadow-md";
+
 export default async function AulasPage({ searchParams }: AulasPageProps) {
   await requireTecnico();
   const params = await searchParams;
@@ -298,10 +302,14 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
       <CrudPageHeader
         title="Aulas"
         description="Cadastre aulas e acompanhe a agenda mensal por cores."
+        createHref={`/dashboard/aulas/nova?mes=${monthKey}`}
+        createLabel="Cadastrar aula"
+        createVariant="secondary"
+        createClassName={subtleBlueButtonClass}
       />
       <FeedbackBanner error={mergedError} message={mergedMessage || undefined} />
 
-      <Card className="p-5 sm:p-6">
+      <Card className="p-6 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Filtros</h2>
@@ -320,31 +328,31 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
         <form
           id="aulas-filters-form"
           method="GET"
-          className="mt-4 grid gap-3 lg:grid-cols-[0.9fr_1fr_1fr_1fr_0.9fr_0.9fr_auto]"
+          className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4"
         >
-          <div className="space-y-1">
+          <div className="space-y-2">
             <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
               Mês
             </label>
-            <input
+            <Input
               type="month"
               name="mes"
               defaultValue={monthKey}
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+              className="h-11 min-w-0"
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
               Buscar
             </label>
-            <input
+            <Input
               name="q"
               defaultValue={params.q ?? ""}
               placeholder="Turma, disciplina, professor, laboratório..."
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+              className="h-11 min-w-0"
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
               Turma
             </label>
@@ -353,10 +361,10 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
               defaultValue={selectedTurmaLookup}
               placeholder="Digite a turma (nome ou #ID)"
               options={(turmas ?? []).map((turma) => `${turmaLabel(turma)} | #${turma.id_turma}`)}
-              className="h-11"
+              className="h-11 min-w-0"
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
               Laboratório
             </label>
@@ -365,33 +373,37 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
               defaultValue={selectedLabLookup}
               placeholder="Digite o laboratório (nome ou #ID)"
               options={(laboratorios ?? []).map((lab) => `${lab.nome_lab} | #${lab.id_lab}`)}
-              className="h-11"
+              className="h-11 min-w-0"
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
               Exportar de
             </label>
-            <input
+            <Input
               type="month"
               name="periodo_inicio"
               defaultValue={periodoInicio}
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+              className="h-11 min-w-0"
             />
           </div>
-          <div className="space-y-1">
+          <div className="space-y-2">
             <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
               Exportar até
             </label>
-            <input
+            <Input
               type="month"
               name="periodo_fim"
               defaultValue={periodoFim}
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
+              className="h-11 min-w-0"
             />
           </div>
-          <div className="flex items-end">
-            <Button type="submit" className="w-full lg:w-auto">
+          <div className="flex items-end md:col-span-2 xl:col-span-4 xl:justify-end">
+            <Button
+              type="submit"
+              variant="secondary"
+              className={`w-full md:w-auto md:min-w-[150px] ${subtleBlueButtonClass}`}
+            >
               <Icons.filter aria-hidden="true" className="h-5 w-5" />
               Aplicar
             </Button>
@@ -399,86 +411,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
         </form>
       </Card>
 
-      <div className="grid gap-6 xl:grid-cols-[0.7fr_1.3fr] 2xl:grid-cols-[0.62fr_1.38fr]">
-        <Card className="p-5 sm:p-6">
-          <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Nova aula</h2>
-          <form action={createAula} className="mt-4 space-y-3">
-            <div className="space-y-1">
-              <FkAutocomplete
-                name="turma_search"
-                placeholder="Digite a turma (nome ou #ID)"
-                options={(turmas ?? []).map((turma) => {
-                  const label = turmaLabel(turma, { includeProfessor: true });
-                  return `${label} | #${turma.id_turma}`;
-                })}
-                required
-              />
-            </div>
-            <div className="space-y-1">
-              <FkAutocomplete
-                name="lab_search"
-                placeholder="Digite o laboratório (nome ou #ID)"
-                options={(laboratorios ?? []).map(
-                  (laboratorio) => `${laboratorio.nome_lab} | #${laboratorio.id_lab}`,
-                )}
-                required
-              />
-            </div>
-            <input
-              type="date"
-              name="data_aula"
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-              required
-            />
-            <div className="grid grid-cols-2 gap-3">
-              <input
-                type="time"
-                name="inicio_aula"
-                className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-                required
-              />
-              <input
-                type="time"
-                name="fim_aula"
-                className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-                required
-              />
-            </div>
-
-            <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3">
-              <label
-                htmlFor="cor_hex"
-                className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--color-muted)]"
-              >
-                Cor da aula
-              </label>
-              <div className="mt-2 flex items-center gap-3">
-                <input
-                  id="cor_hex"
-                  type="color"
-                  name="cor_hex"
-                  defaultValue="#111111"
-                  className="h-10 w-14 cursor-pointer rounded-md border border-[color:var(--color-border)] bg-transparent"
-                />
-                <p className="text-xs text-[color:var(--color-muted)]">
-                  A agenda mensal usa essa cor para diferenciar as aulas.
-                </p>
-              </div>
-            </div>
-
-            <textarea
-              name="observacoes"
-              className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-              placeholder="Observações da aula (opcional)"
-            />
-            <Button type="submit" className="w-full">
-              <Icons.plus aria-hidden="true" className="h-5 w-5" />
-              Cadastrar aula
-            </Button>
-          </form>
-        </Card>
-
-        <Card className="p-5 sm:p-6">
+      <Card className="p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Agenda mensal</h2>
             <div className="flex items-center gap-2">
@@ -667,8 +600,7 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
               </div>
             </div>
           </div>
-        </Card>
-      </div>
+      </Card>
 
       <Card className="p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -836,4 +768,3 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
     </div>
   );
 }
-

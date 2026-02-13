@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { LinkButton } from "@/components/ui/link-button";
+import { type ButtonVariant } from "@/components/ui/button";
 import { type IconName, Icons } from "@/components/ui/icons";
 
 interface CrudPageHeaderProps {
@@ -11,6 +12,8 @@ interface CrudPageHeaderProps {
   createHref?: string;
   createLabel?: string;
   createIcon?: IconName;
+  createVariant?: ButtonVariant;
+  createClassName?: string;
 }
 
 export function CrudPageHeader({
@@ -21,6 +24,8 @@ export function CrudPageHeader({
   createHref,
   createLabel = "Criar novo",
   createIcon = "plus",
+  createVariant = "primary",
+  createClassName,
 }: CrudPageHeaderProps) {
   const CreateIcon = Icons[createIcon];
 
@@ -46,7 +51,12 @@ export function CrudPageHeader({
         ) : null}
       </div>
       {createHref ? (
-        <LinkButton href={createHref} size="md">
+        <LinkButton
+          href={createHref}
+          size="md"
+          variant={createVariant}
+          className={createClassName}
+        >
           <CreateIcon aria-hidden="true" className="h-5 w-5" />
           {createLabel}
         </LinkButton>

@@ -8,8 +8,8 @@
   --color-border: #262b3a;
   --color-fg: #f4f6fb;
   --color-muted: #a5afc3;
-  --color-accent: #2563eb;
-  --color-accent-hover: #1d4ed8;
+  --color-accent: #3f79d6;
+  --color-accent-hover: #356ac2;
   --color-success: #3ddc97;
   --color-danger: #ff5c5c;
   --color-danger-hover: #e23c3c;
@@ -42,6 +42,8 @@
   --color-border: #d8ddea;
   --color-fg: #0c1220;
   --color-muted: #4b5568;
+  --color-accent: #3f79d6;
+  --color-accent-hover: #356ac2;
   --shadow-soft: 0 12px 24px rgba(15, 23, 42, 0.08);
   --shadow-card: 0 18px 36px rgba(15, 23, 42, 0.12);
   --tone-info-fg: #075985;
