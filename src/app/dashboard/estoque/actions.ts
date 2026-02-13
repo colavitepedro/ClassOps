@@ -7,6 +7,7 @@ import {
   asNonEmptyString,
   asOptionalString,
   asPositiveInt,
+  parseIdTokenFromLookup,
   redirectWithFeedback,
 } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -81,21 +82,17 @@ function parseOptionalId(value: FormDataEntryValue | null, field: string) {
   if (!raw) {
     return null;
   }
-  return asPositiveInt(raw, field);
-}
 
-function parseIdTokenFromLookup(value: string) {
-  const match = value.match(/#\s*(\d+)/);
-  if (!match) {
-    return null;
+  if (/^\d+$/.test(raw)) {
+    return asPositiveInt(raw, field);
   }
 
-  const parsed = Number(match[1]);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    return null;
+  const tokenId = parseIdTokenFromLookup(raw);
+  if (tokenId) {
+    return tokenId;
   }
 
-  return parsed;
+  throw new Error(`Valor inválido para ${field}.`);
 }
 
 async function resolveLaboratorioIdFromForm(

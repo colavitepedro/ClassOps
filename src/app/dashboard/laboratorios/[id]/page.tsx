@@ -5,6 +5,7 @@ import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { requireTecnico } from "@/lib/auth";
@@ -48,6 +49,9 @@ export default async function EditLaboratorioPage({
   ]);
   const tecnicos = tecnicosResult.data ?? [];
   const tecnicoLabelMap = buildTecnicoLabelMap(tecnicos);
+  const selectedTecnico = tecnicos.find(
+    (tecnico) => tecnico.id_tec === laboratorio?.id_tec_responsavel,
+  );
 
   if (!laboratorio) {
     notFound();
@@ -97,19 +101,22 @@ export default async function EditLaboratorioPage({
             defaultValue={laboratorio.ramal_lab ?? ""}
           />
           {isAdmin ? (
-            <select
-              name="id_tec_responsavel"
-              aria-label="Técnico responsável"
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-              defaultValue={laboratorio.id_tec_responsavel ?? ""}
-            >
-              <option value="">Sem técnico responsável</option>
-              {tecnicos.map((tecnico) => (
-                <option key={tecnico.id_tec} value={tecnico.id_tec}>
-                  {tecnicoLabelMap.get(tecnico.id_tec) ?? tecnico.nome_tec}
-                </option>
-              ))}
-            </select>
+            <div className="space-y-1">
+              <FkAutocomplete
+                name="tecnico_search"
+                aria-label="Técnico responsável"
+                defaultValue={
+                  selectedTecnico
+                    ? `${tecnicoLabelMap.get(selectedTecnico.id_tec) ?? selectedTecnico.nome_tec} | #${selectedTecnico.id_tec}`
+                    : ""
+                }
+                placeholder="Digite o técnico responsável (opcional)"
+                options={tecnicos.map(
+                  (tecnico) =>
+                    `${tecnicoLabelMap.get(tecnico.id_tec) ?? tecnico.nome_tec} | #${tecnico.id_tec}`,
+                )}
+              />
+            </div>
           ) : (
             <Input
               value={session.tecnico.nome_tec}

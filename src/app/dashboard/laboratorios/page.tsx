@@ -5,6 +5,7 @@ import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { requireTecnico } from "@/lib/auth";
@@ -77,18 +78,16 @@ export default async function LaboratoriosPage({
             <Input name="local_lab" placeholder="Local (opcional)" />
             <Input name="ramal_lab" placeholder="Ramal (opcional)" />
             {isAdmin ? (
-              <select
-                name="id_tec_responsavel"
-                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-                defaultValue=""
-              >
-                <option value="">Sem técnico responsável</option>
-                {tecnicos.map((tecnico) => (
-                  <option key={tecnico.id_tec} value={tecnico.id_tec}>
-                    {tecnicoLabelMap.get(tecnico.id_tec) ?? tecnico.nome_tec}
-                  </option>
-                ))}
-              </select>
+              <div className="space-y-1">
+                <FkAutocomplete
+                  name="tecnico_search"
+                  placeholder="Digite o técnico responsável (opcional)"
+                  options={tecnicos.map(
+                    (tecnico) =>
+                      `${tecnicoLabelMap.get(tecnico.id_tec) ?? tecnico.nome_tec} | #${tecnico.id_tec}`,
+                  )}
+                />
+              </div>
             ) : (
               <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3 text-sm">
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">

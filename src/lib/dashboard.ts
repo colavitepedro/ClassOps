@@ -52,6 +52,30 @@ export function asHexColor(
   return parsed;
 }
 
+export function parseIdTokenFromLookup(value: string | null | undefined) {
+  const raw = String(value ?? "").trim();
+  if (!raw) {
+    return null;
+  }
+
+  if (/^\d+$/.test(raw)) {
+    const parsed = Number(raw);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  }
+
+  const match = raw.match(/#\s*(\d+)/);
+  if (!match) {
+    return null;
+  }
+
+  const parsed = Number(match[1]);
+  if (!Number.isInteger(parsed) || parsed <= 0) {
+    return null;
+  }
+
+  return parsed;
+}
+
 export function parseRouteId(value: string) {
   const parsed = Number(value);
 

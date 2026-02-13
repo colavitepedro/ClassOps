@@ -5,6 +5,7 @@ import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
 import { requireTecnico } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
@@ -62,6 +63,8 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
   const turmaLabels = buildTurmaLabelMap((turmas ?? []) as TurmaLabelInput[], {
     includeProfessor: true,
   });
+  const selectedTurma = turmas?.find((turma) => turma.id_turma === aula.id_turma);
+  const selectedLab = laboratorios?.find((laboratorio) => laboratorio.id_lab === aula.id_lab);
 
   return (
     <div className="space-y-6">
@@ -97,33 +100,35 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
           className="space-y-3"
         >
           <input type="hidden" name="id_aula" value={aula.id_aula} />
-          <select
-            name="id_turma"
-            aria-label="Turma"
-            className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-            defaultValue={aula.id_turma}
-            required
-          >
-            {turmas?.map((turma) => (
-              <option key={turma.id_turma} value={turma.id_turma}>
-                {turmaLabels.get(turma.id_turma) ??
-                  buildTurmaBaseLabel(turma, { includeProfessor: true })}
-              </option>
-            ))}
-          </select>
-          <select
-            name="id_lab"
-            aria-label="Laboratório"
-            className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-            defaultValue={aula.id_lab}
-            required
-          >
-            {laboratorios?.map((laboratorio) => (
-              <option key={laboratorio.id_lab} value={laboratorio.id_lab}>
-                {laboratorio.nome_lab}
-              </option>
-            ))}
-          </select>
+          <div className="space-y-1">
+            <FkAutocomplete
+              name="turma_search"
+              aria-label="Turma"
+              defaultValue={
+                selectedTurma
+                  ? `${turmaLabels.get(selectedTurma.id_turma) ?? buildTurmaBaseLabel(selectedTurma, { includeProfessor: true })} | #${selectedTurma.id_turma}`
+                  : ""
+              }
+              placeholder="Digite a turma (nome ou #ID)"
+              options={(turmas ?? []).map(
+                (turma) =>
+                  `${turmaLabels.get(turma.id_turma) ?? buildTurmaBaseLabel(turma, { includeProfessor: true })} | #${turma.id_turma}`,
+              )}
+              required
+            />
+          </div>
+          <div className="space-y-1">
+            <FkAutocomplete
+              name="lab_search"
+              aria-label="Laboratório"
+              defaultValue={selectedLab ? `${selectedLab.nome_lab} | #${selectedLab.id_lab}` : ""}
+              placeholder="Digite o laboratório (nome ou #ID)"
+              options={(laboratorios ?? []).map(
+                (laboratorio) => `${laboratorio.nome_lab} | #${laboratorio.id_lab}`,
+              )}
+              required
+            />
+          </div>
           <input
             type="date"
             name="data_aula"

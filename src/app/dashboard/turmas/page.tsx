@@ -1,10 +1,11 @@
-﻿import Link from "next/link";
+import Link from "next/link";
 
 import { CrudPageHeader } from "@/components/crud/CrudPageHeader";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
 import { requireTecnico } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -62,48 +63,36 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
         <Card className="p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Nova turma</h2>
           <form action={createTurma} className="mt-4 space-y-3">
-            <select
-              name="id_curso"
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-              defaultValue=""
-              required
-            >
-              <option value="" disabled>
-                Selecione o curso
-              </option>
-              {cursos?.map((curso) => (
-                <option key={curso.id_curso} value={curso.id_curso}>
-                  {curso.nome}
-                </option>
-              ))}
-            </select>
-            <select
-              name="id_disciplina"
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-              defaultValue=""
-              required
-            >
-              <option value="" disabled>
-                Selecione a disciplina
-              </option>
-              {disciplinas?.map((disciplina) => (
-                <option key={disciplina.id_disciplina} value={disciplina.id_disciplina}>
-                  {disciplina.nome}
-                </option>
-              ))}
-            </select>
-            <select
-              name="id_prof"
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-              defaultValue=""
-            >
-              <option value="">Sem professor definido</option>
-              {professores?.map((professor) => (
-                <option key={professor.id_prof} value={professor.id_prof}>
-                  {professor.nome}
-                </option>
-              ))}
-            </select>
+            <div className="space-y-1">
+              <FkAutocomplete
+                name="curso_search"
+                placeholder="Digite o curso (nome ou #ID)"
+                options={(cursos ?? []).map((curso) => `${curso.nome} | #${curso.id_curso}`)}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <FkAutocomplete
+                name="disciplina_search"
+                placeholder="Digite a disciplina (nome ou #ID)"
+                options={(disciplinas ?? []).map(
+                  (disciplina) => `${disciplina.nome} | #${disciplina.id_disciplina}`,
+                )}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <FkAutocomplete
+                name="professor_search"
+                placeholder="Digite o professor (opcional)"
+                options={(professores ?? []).map(
+                  (professor) => `${professor.nome} | #${professor.id_prof}`,
+                )}
+              />
+              <p className="px-1 text-xs text-[color:var(--color-muted)]">
+                Deixe em branco para cadastrar sem professor.
+              </p>
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <input
                 name="ano"
@@ -126,8 +115,9 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
             <div className="grid grid-cols-2 gap-3">
               <input
                 name="codigo_turma"
+                aria-label="Semestre da turma"
                 className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-                placeholder="Código da turma"
+                placeholder="Semestre da turma"
               />
               <input
                 name="turno"
@@ -180,7 +170,7 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
                       className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4"
                     >
                       <p className="text-sm font-semibold text-[color:var(--color-fg)]">
-                        #{turma.id_turma} - {turma.codigo_turma} ({turma.ano}/{turma.semestre_letivo})
+                        #{turma.id_turma} - Semestre da turma: {turma.codigo_turma} ({turma.ano}/{turma.semestre_letivo})
                       </p>
                       <p className="mt-1 text-xs text-[color:var(--color-muted)]">
                         Curso: {turma.curso?.nome ?? "-"}
@@ -240,7 +230,7 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
                           className="border-b border-[color:var(--color-border)] last:border-b-0"
                         >
                           <td className="px-2 py-3 font-medium">
-                            #{turma.id_turma} - {turma.codigo_turma} ({turma.ano}/
+                            #{turma.id_turma} - Semestre da turma: {turma.codigo_turma} ({turma.ano}/
                             {turma.semestre_letivo})
                           </td>
                           <td className="px-2 py-3">{turma.curso?.nome ?? "-"}</td>

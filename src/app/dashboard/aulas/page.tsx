@@ -5,8 +5,10 @@ import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
 import { requireTecnico } from "@/lib/auth";
+import { parseIdTokenFromLookup } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   buildTurmaBaseLabel,
@@ -198,8 +200,8 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
   const periodoFim = normalizeMonth(params.periodo_fim ?? monthKey);
   const monthWindow = getMonthWindow(monthKey);
   const supabase = await createSupabaseServerClient();
-  const selectedTurma = params.turma && /^\d+$/.test(params.turma) ? Number(params.turma) : null;
-  const selectedLab = params.lab && /^\d+$/.test(params.lab) ? Number(params.lab) : null;
+  const selectedTurma = parseIdTokenFromLookup(params.turma ?? null);
+  const selectedLab = parseIdTokenFromLookup(params.lab ?? null);
   const query = String(params.q ?? "").trim().toLowerCase();
 
   const [{ data: turmas }, { data: laboratorios }, aulasResponse] = await Promise.all([
@@ -262,9 +264,23 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
   const totalSlots =
     Math.ceil((monthWindow.firstWeekday + monthWindow.daysInMonth) / 7) * 7;
   const todayKey = new Date().toISOString().slice(0, 10);
+  const selectedTurmaLookup =
+    selectedTurma && turmas
+      ? (() => {
+          const turma = turmas.find((item) => item.id_turma === selectedTurma);
+          return turma ? `${turmaLabel(turma)} | #${turma.id_turma}` : String(params.turma ?? "");
+        })()
+      : String(params.turma ?? "");
+  const selectedLabLookup =
+    selectedLab && laboratorios
+      ? (() => {
+          const lab = laboratorios.find((item) => item.id_lab === selectedLab);
+          return lab ? `${lab.nome_lab} | #${lab.id_lab}` : String(params.lab ?? "");
+        })()
+      : String(params.lab ?? "");
   const monthNavState = {
-    turma: params.turma,
-    lab: params.lab,
+    turma: selectedTurma ? String(selectedTurma) : undefined,
+    lab: selectedLab ? String(selectedLab) : undefined,
     q: params.q,
     periodo_inicio: params.periodo_inicio,
     periodo_fim: params.periodo_fim,
@@ -332,35 +348,25 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
             <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
               Turma
             </label>
-            <select
+            <FkAutocomplete
               name="turma"
-              defaultValue={params.turma ?? ""}
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-            >
-              <option value="">Todas</option>
-              {turmas?.map((turma) => (
-                <option key={turma.id_turma} value={turma.id_turma}>
-                  {turmaLabel(turma)}
-                </option>
-              ))}
-            </select>
+              defaultValue={selectedTurmaLookup}
+              placeholder="Digite a turma (nome ou #ID)"
+              options={(turmas ?? []).map((turma) => `${turmaLabel(turma)} | #${turma.id_turma}`)}
+              className="h-11"
+            />
           </div>
           <div className="space-y-1">
             <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
               Laboratório
             </label>
-            <select
+            <FkAutocomplete
               name="lab"
-              defaultValue={params.lab ?? ""}
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-            >
-              <option value="">Todos</option>
-              {laboratorios?.map((lab) => (
-                <option key={lab.id_lab} value={lab.id_lab}>
-                  {lab.nome_lab}
-                </option>
-              ))}
-            </select>
+              defaultValue={selectedLabLookup}
+              placeholder="Digite o laboratório (nome ou #ID)"
+              options={(laboratorios ?? []).map((lab) => `${lab.nome_lab} | #${lab.id_lab}`)}
+              className="h-11"
+            />
           </div>
           <div className="space-y-1">
             <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
@@ -397,38 +403,27 @@ export default async function AulasPage({ searchParams }: AulasPageProps) {
         <Card className="p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Nova aula</h2>
           <form action={createAula} className="mt-4 space-y-3">
-            <select
-              name="id_turma"
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-              defaultValue=""
-              required
-            >
-              <option value="" disabled>
-                Selecione a turma
-              </option>
-              {turmas?.map((turma) => {
-                return (
-                  <option key={turma.id_turma} value={turma.id_turma}>
-                    {turmaLabel(turma, { includeProfessor: true })}
-                  </option>
-                );
-              })}
-            </select>
-            <select
-              name="id_lab"
-              className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-              defaultValue=""
-              required
-            >
-              <option value="" disabled>
-                Selecione o laboratório
-              </option>
-              {laboratorios?.map((laboratorio) => (
-                <option key={laboratorio.id_lab} value={laboratorio.id_lab}>
-                  {laboratorio.nome_lab}
-                </option>
-              ))}
-            </select>
+            <div className="space-y-1">
+              <FkAutocomplete
+                name="turma_search"
+                placeholder="Digite a turma (nome ou #ID)"
+                options={(turmas ?? []).map((turma) => {
+                  const label = turmaLabel(turma, { includeProfessor: true });
+                  return `${label} | #${turma.id_turma}`;
+                })}
+                required
+              />
+            </div>
+            <div className="space-y-1">
+              <FkAutocomplete
+                name="lab_search"
+                placeholder="Digite o laboratório (nome ou #ID)"
+                options={(laboratorios ?? []).map(
+                  (laboratorio) => `${laboratorio.nome_lab} | #${laboratorio.id_lab}`,
+                )}
+                required
+              />
+            </div>
             <input
               type="date"
               name="data_aula"

@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { revalidatePath } from "next/cache";
 
@@ -8,6 +8,7 @@ import {
   asPositiveInt,
   redirectWithFeedback,
 } from "@/lib/dashboard";
+import { resolveLookupId } from "@/lib/fk-lookup";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const listPath = "/dashboard/turmas";
@@ -74,14 +75,12 @@ async function syncProfessorTurma(
 export async function createTurma(formData: FormData) {
   await requireTecnico();
 
-  let idCurso = 0;
-  let idDisciplina = 0;
+  let idCurso: number | null = null;
+  let idDisciplina: number | null = null;
   let ano = 0;
   let semestre = 0;
 
   try {
-    idCurso = asPositiveInt(formData.get("id_curso"), "curso");
-    idDisciplina = asPositiveInt(formData.get("id_disciplina"), "disciplina");
     ano = asPositiveInt(formData.get("ano"), "ano");
     semestre = parseSemestre(formData.get("semestre_letivo"));
   } catch (error) {
@@ -94,9 +93,51 @@ export async function createTurma(formData: FormData) {
 
   const idProf = parseProfessor(formData.get("id_prof"));
   const turno = asOptionalString(formData.get("turno"));
-  const codigoTurma = asOptionalString(formData.get("codigo_turma")) ?? "A";
+  const codigoTurma = asOptionalString(formData.get("codigo_turma")) ?? String(semestre);
 
   const supabase = await createSupabaseServerClient();
+  let idProfessor = idProf;
+  try {
+    idCurso = await resolveLookupId({
+      supabase,
+      directValue: formData.get("id_curso"),
+      lookupValue: formData.get("curso_search"),
+      table: "curso",
+      idColumn: "id_curso",
+      labelColumn: "nome",
+      fieldLabel: "curso",
+    });
+    idDisciplina = await resolveLookupId({
+      supabase,
+      directValue: formData.get("id_disciplina"),
+      lookupValue: formData.get("disciplina_search"),
+      table: "disciplina",
+      idColumn: "id_disciplina",
+      labelColumn: "nome",
+      fieldLabel: "disciplina",
+    });
+    idProfessor = await resolveLookupId({
+      supabase,
+      directValue: formData.get("id_prof"),
+      lookupValue: formData.get("professor_search"),
+      table: "professor",
+      idColumn: "id_prof",
+      labelColumn: "nome",
+      fieldLabel: "professor",
+      required: false,
+    });
+  } catch (error) {
+    redirectWithFeedback(
+      listPath,
+      "error",
+      error instanceof Error ? error.message : "Falha ao identificar curso/disciplina/professor.",
+    );
+  }
+
+  if (!idCurso || !idDisciplina) {
+    redirectWithFeedback(listPath, "error", "Informe curso e disciplina.");
+  }
+
   const { data, error } = await supabase
     .from("turma")
     .insert({
@@ -114,7 +155,7 @@ export async function createTurma(formData: FormData) {
     redirectWithFeedback(listPath, "error", error?.message ?? "Falha ao criar turma.");
   }
 
-  await syncProfessorTurma(data.id_turma, idProf, supabase, listPath);
+  await syncProfessorTurma(data.id_turma, idProfessor, supabase, listPath);
 
   revalidate();
   redirectWithFeedback(listPath, "message", "Turma cadastrada com sucesso.");
@@ -124,15 +165,13 @@ export async function updateTurma(formData: FormData) {
   await requireTecnico();
 
   let idTurma = 0;
-  let idCurso = 0;
-  let idDisciplina = 0;
+  let idCurso: number | null = null;
+  let idDisciplina: number | null = null;
   let ano = 0;
   let semestre = 0;
 
   try {
     idTurma = asPositiveInt(formData.get("id_turma"), "turma");
-    idCurso = asPositiveInt(formData.get("id_curso"), "curso");
-    idDisciplina = asPositiveInt(formData.get("id_disciplina"), "disciplina");
     ano = asPositiveInt(formData.get("ano"), "ano");
     semestre = parseSemestre(formData.get("semestre_letivo"));
   } catch (error) {
@@ -145,10 +184,52 @@ export async function updateTurma(formData: FormData) {
 
   const idProf = parseProfessor(formData.get("id_prof"));
   const turno = asOptionalString(formData.get("turno"));
-  const codigoTurma = asOptionalString(formData.get("codigo_turma")) ?? "A";
+  const codigoTurma = asOptionalString(formData.get("codigo_turma")) ?? String(semestre);
   const editPath = `${listPath}/${idTurma}`;
 
   const supabase = await createSupabaseServerClient();
+  let idProfessor = idProf;
+  try {
+    idCurso = await resolveLookupId({
+      supabase,
+      directValue: formData.get("id_curso"),
+      lookupValue: formData.get("curso_search"),
+      table: "curso",
+      idColumn: "id_curso",
+      labelColumn: "nome",
+      fieldLabel: "curso",
+    });
+    idDisciplina = await resolveLookupId({
+      supabase,
+      directValue: formData.get("id_disciplina"),
+      lookupValue: formData.get("disciplina_search"),
+      table: "disciplina",
+      idColumn: "id_disciplina",
+      labelColumn: "nome",
+      fieldLabel: "disciplina",
+    });
+    idProfessor = await resolveLookupId({
+      supabase,
+      directValue: formData.get("id_prof"),
+      lookupValue: formData.get("professor_search"),
+      table: "professor",
+      idColumn: "id_prof",
+      labelColumn: "nome",
+      fieldLabel: "professor",
+      required: false,
+    });
+  } catch (error) {
+    redirectWithFeedback(
+      editPath,
+      "error",
+      error instanceof Error ? error.message : "Falha ao identificar curso/disciplina/professor.",
+    );
+  }
+
+  if (!idCurso || !idDisciplina) {
+    redirectWithFeedback(editPath, "error", "Informe curso e disciplina.");
+  }
+
   const { error } = await supabase
     .from("turma")
     .update({
@@ -165,7 +246,7 @@ export async function updateTurma(formData: FormData) {
     redirectWithFeedback(editPath, "error", error.message);
   }
 
-  await syncProfessorTurma(idTurma, idProf, supabase, editPath);
+  await syncProfessorTurma(idTurma, idProfessor, supabase, editPath);
 
   revalidate();
   redirectWithFeedback(listPath, "message", "Turma atualizada com sucesso.");

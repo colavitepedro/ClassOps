@@ -10,6 +10,7 @@ import {
   asPositiveInt,
   redirectWithFeedback,
 } from "@/lib/dashboard";
+import { resolveLookupId } from "@/lib/fk-lookup";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -43,13 +44,11 @@ function isMissingColorColumnError(message: string | undefined) {
 export async function createAula(formData: FormData) {
   await requireTecnico();
 
-  let idTurma = 0;
-  let idLab = 0;
+  let idTurma: number | null = null;
+  let idLab: number | null = null;
   let corHex = "#111111";
 
   try {
-    idTurma = asPositiveInt(formData.get("id_turma"), "turma");
-    idLab = asPositiveInt(formData.get("id_lab"), "laboratório");
     corHex = asHexColor(formData.get("cor_hex"), "cor da aula");
   } catch (error) {
     redirectWithFeedback(
@@ -71,6 +70,37 @@ export async function createAula(formData: FormData) {
   validateTimeRange(inicioAula, fimAula, listPath);
 
   const supabase = await createSupabaseServerClient();
+  try {
+    idTurma = await resolveLookupId({
+      supabase,
+      directValue: formData.get("id_turma"),
+      lookupValue: formData.get("turma_search"),
+      table: "turma",
+      idColumn: "id_turma",
+      labelColumn: "codigo_turma",
+      fieldLabel: "turma",
+    });
+    idLab = await resolveLookupId({
+      supabase,
+      directValue: formData.get("id_lab"),
+      lookupValue: formData.get("lab_search"),
+      table: "laboratorio",
+      idColumn: "id_lab",
+      labelColumn: "nome_lab",
+      fieldLabel: "laboratório",
+    });
+  } catch (error) {
+    redirectWithFeedback(
+      listPath,
+      "error",
+      error instanceof Error ? error.message : "Turma/laboratório inválido.",
+    );
+  }
+
+  if (!idTurma || !idLab) {
+    redirectWithFeedback(listPath, "error", "Informe turma e laboratório.");
+  }
+
   const payloadWithColor = {
     id_turma: idTurma,
     id_lab: idLab,
@@ -116,14 +146,12 @@ export async function updateAula(formData: FormData) {
   await requireTecnico();
 
   let idAula = 0;
-  let idTurma = 0;
-  let idLab = 0;
+  let idTurma: number | null = null;
+  let idLab: number | null = null;
   let corHex = "#111111";
 
   try {
     idAula = asPositiveInt(formData.get("id_aula"), "aula");
-    idTurma = asPositiveInt(formData.get("id_turma"), "turma");
-    idLab = asPositiveInt(formData.get("id_lab"), "laboratório");
     corHex = asHexColor(formData.get("cor_hex"), "cor da aula");
   } catch (error) {
     redirectWithFeedback(
@@ -146,6 +174,37 @@ export async function updateAula(formData: FormData) {
   validateTimeRange(inicioAula, fimAula, editPath);
 
   const supabase = await createSupabaseServerClient();
+  try {
+    idTurma = await resolveLookupId({
+      supabase,
+      directValue: formData.get("id_turma"),
+      lookupValue: formData.get("turma_search"),
+      table: "turma",
+      idColumn: "id_turma",
+      labelColumn: "codigo_turma",
+      fieldLabel: "turma",
+    });
+    idLab = await resolveLookupId({
+      supabase,
+      directValue: formData.get("id_lab"),
+      lookupValue: formData.get("lab_search"),
+      table: "laboratorio",
+      idColumn: "id_lab",
+      labelColumn: "nome_lab",
+      fieldLabel: "laboratório",
+    });
+  } catch (error) {
+    redirectWithFeedback(
+      editPath,
+      "error",
+      error instanceof Error ? error.message : "Turma/laboratório inválido.",
+    );
+  }
+
+  if (!idTurma || !idLab) {
+    redirectWithFeedback(editPath, "error", "Informe turma e laboratório.");
+  }
+
   const payloadWithColor = {
     id_turma: idTurma,
     id_lab: idLab,

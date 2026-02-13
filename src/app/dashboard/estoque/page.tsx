@@ -5,9 +5,11 @@ import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { MetricCard } from "@/components/dashboard/MetricCard";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { requireTecnico } from "@/lib/auth";
+import { parseIdTokenFromLookup } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildTurmaBaseLabel } from "@/lib/turma-label";
 
@@ -155,11 +157,7 @@ function parseMovementAula(value: string | undefined): MovementAulaFilter {
 }
 
 function parseOptionalPositiveInt(value: string | undefined) {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    return null;
-  }
-  return parsed;
+  return parseIdTokenFromLookup(value ?? null);
 }
 
 function parseIsoDate(value: string | undefined) {
@@ -350,6 +348,21 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
     activeFilterLabels.push(`Até: ${movementFilters.dataFim}`);
   }
 
+  const selectedMovLabLookup = movementFilters.idLab
+    ? (() => {
+        const lab = laboratorios?.find((item) => item.id_lab === movementFilters.idLab);
+        return lab ? `${lab.nome_lab} | #${lab.id_lab}` : "";
+      })()
+    : "";
+  const selectedMovItemLookup = movementFilters.idItem
+    ? (() => {
+        const item = itens?.find((entry) => entry.id_item === movementFilters.idItem);
+        return item
+          ? `${item.nome_item} (${item.unidade_medida}) [${item.tipo_controle}] | #${item.id_item}`
+          : "";
+      })()
+    : "";
+
   const hasFilters = activeFilterLabels.length > 0;
   const focusMovimentacao = params.mov_focus === "1";
 
@@ -496,31 +509,26 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                 <option value="A">Ajuste</option>
               </select>
 
-              <select
-                name="mov_lab"
-                defaultValue={movementFilters.idLab ? String(movementFilters.idLab) : ""}
-                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-              >
-                <option value="">Todos os laboratórios</option>
-                {laboratorios?.map((lab) => (
-                  <option key={lab.id_lab} value={lab.id_lab}>
-                    {lab.nome_lab}
-                  </option>
-                ))}
-              </select>
+              <div className="space-y-1">
+                <FkAutocomplete
+                  name="mov_lab"
+                  defaultValue={selectedMovLabLookup}
+                  placeholder="Filtrar laboratório (nome ou #ID)"
+                  options={(laboratorios ?? []).map((lab) => `${lab.nome_lab} | #${lab.id_lab}`)}
+                />
+              </div>
 
-              <select
-                name="mov_item"
-                defaultValue={movementFilters.idItem ? String(movementFilters.idItem) : ""}
-                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-              >
-                <option value="">Todos os itens</option>
-                {itens?.map((item) => (
-                  <option key={item.id_item} value={item.id_item}>
-                    {item.nome_item} ({item.unidade_medida})
-                  </option>
-                ))}
-              </select>
+              <div className="space-y-1">
+                <FkAutocomplete
+                  name="mov_item"
+                  defaultValue={selectedMovItemLookup}
+                  placeholder="Filtrar item (nome ou #ID)"
+                  options={(itens ?? []).map(
+                    (item) =>
+                      `${item.nome_item} (${item.unidade_medida}) [${item.tipo_controle}] | #${item.id_item}`,
+                  )}
+                />
+              </div>
 
               <select
                 name="mov_aula"
@@ -645,36 +653,26 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
 
               <form action={registerMovimentacaoEstoque} className="mt-4 space-y-3">
                 <div className="space-y-1">
-                  <Input
+                  <FkAutocomplete
                     name="lab_search"
-                    list="mov-lab-options"
                     placeholder="Digite o laboratório (nome ou #ID)"
+                    options={(laboratorios ?? []).map((lab) => `${lab.nome_lab} | #${lab.id_lab}`)}
                     required
                   />
-                  <datalist id="mov-lab-options">
-                    {laboratorios?.map((lab) => (
-                      <option key={lab.id_lab} value={`${lab.nome_lab} | #${lab.id_lab}`} />
-                    ))}
-                  </datalist>
                   <p className="px-1 text-xs text-[color:var(--color-muted)]">
                     Digite para filtrar e selecione uma sugestão.
                   </p>
                 </div>
                 <div className="space-y-1">
-                  <Input
+                  <FkAutocomplete
                     name="item_search"
-                    list="mov-item-options"
                     placeholder="Digite o item movimentável (nome ou #ID)"
+                    options={itensMovimentaveis.map(
+                      (item) =>
+                        `${item.nome_item} (${item.unidade_medida}) [${item.tipo_controle}] | #${item.id_item}`,
+                    )}
                     required
                   />
-                  <datalist id="mov-item-options">
-                    {itensMovimentaveis.map((item) => (
-                      <option
-                        key={item.id_item}
-                        value={`${item.nome_item} (${item.unidade_medida}) [${item.tipo_controle}] | #${item.id_item}`}
-                      />
-                    ))}
-                  </datalist>
                   <p className="px-1 text-xs text-[color:var(--color-muted)]">
                     Itens com o mesmo nome podem ser diferenciados pelo #ID.
                   </p>
@@ -716,18 +714,16 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                   required
                 />
 
-                <select
-                  name="id_aula"
-                  className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-                  defaultValue=""
-                >
-                  <option value="">Sem vínculo com aula</option>
-                  {aulas?.map((aula) => (
-                    <option key={aula.id_aula} value={aula.id_aula}>
-                      #{aula.id_aula} - {aula.turma?.codigo_turma ?? "Turma"} | {aula.data_aula} {aula.inicio_aula.slice(0, 5)}
-                    </option>
-                  ))}
-                </select>
+                <div className="space-y-1">
+                  <FkAutocomplete
+                    name="id_aula"
+                    placeholder="Aula vinculada (opcional) - digite nome ou #ID"
+                    options={(aulas ?? []).map(
+                      (aula) =>
+                        `#${aula.id_aula} - ${aula.turma?.codigo_turma ?? "Turma"} | ${aula.data_aula} ${aula.inicio_aula.slice(0, 5)}`,
+                    )}
+                  />
+                </div>
 
                 <textarea
                   name="observacao"

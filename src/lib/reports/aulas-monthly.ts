@@ -1,5 +1,6 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildTurmaLabelMap, type TurmaLabelInput } from "@/lib/turma-label";
+import { parseIdTokenFromLookup } from "@/lib/dashboard";
 
 export type MonthlyAgendaFilters = {
   mes?: string | null;
@@ -215,10 +216,7 @@ async function fetchAulas(
 }
 
 function parseId(value: string | null | undefined) {
-  if (value && /^\d+$/.test(value)) {
-    return Number(value);
-  }
-  return null;
+  return parseIdTokenFromLookup(value);
 }
 
 function normalizeQuery(value: string | null | undefined) {

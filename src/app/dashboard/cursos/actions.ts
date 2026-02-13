@@ -18,28 +18,44 @@ function revalidate() {
   revalidatePath(listPath);
 }
 
+function isMissingObservacoesColumnError(message: string | undefined) {
+  const normalized = (message ?? "").toLowerCase();
+  return (
+    normalized.includes("observacoes") &&
+    (normalized.includes("schema cache") || normalized.includes("does not exist"))
+  );
+}
+
 export async function createCurso(formData: FormData) {
   await requireTecnico();
 
   const nome = asNonEmptyString(formData.get("nome"));
-  const corHex = asOptionalString(formData.get("cor_hex"));
+  const observacoes = asOptionalString(formData.get("observacoes"));
 
   if (!nome) {
     redirectWithFeedback(listPath, "error", "Informe o nome do curso.");
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("curso").insert({
+  let { error } = await supabase.from("curso").insert({
     nome,
-    cor_hex: corHex,
+    observacoes,
   });
+  let warningMessage: string | null = null;
+
+  if (error && isMissingObservacoesColumnError(error.message)) {
+    const fallback = await supabase.from("curso").insert({ nome });
+    error = fallback.error;
+    warningMessage =
+      "Curso cadastrado sem observação porque a coluna observacoes ainda não está no cache do Supabase. Aplique as migrations pendentes.";
+  }
 
   if (error) {
     redirectWithFeedback(listPath, "error", error.message);
   }
 
   revalidate();
-  redirectWithFeedback(listPath, "message", "Curso cadastrado com sucesso.");
+  redirectWithFeedback(listPath, "message", warningMessage ?? "Curso cadastrado com sucesso.");
 }
 
 export async function updateCurso(formData: FormData) {
@@ -58,7 +74,7 @@ export async function updateCurso(formData: FormData) {
   }
 
   const nome = asNonEmptyString(formData.get("nome"));
-  const corHex = asOptionalString(formData.get("cor_hex"));
+  const observacoes = asOptionalString(formData.get("observacoes"));
   const editPath = `${listPath}/${idCurso}`;
 
   if (!nome) {
@@ -66,20 +82,33 @@ export async function updateCurso(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase
+  let { error } = await supabase
     .from("curso")
     .update({
       nome,
-      cor_hex: corHex,
+      observacoes,
     })
     .eq("id_curso", idCurso);
+  let warningMessage: string | null = null;
+
+  if (error && isMissingObservacoesColumnError(error.message)) {
+    const fallback = await supabase
+      .from("curso")
+      .update({
+        nome,
+      })
+      .eq("id_curso", idCurso);
+    error = fallback.error;
+    warningMessage =
+      "Curso atualizado sem observação porque a coluna observacoes ainda não está no cache do Supabase. Aplique as migrations pendentes.";
+  }
 
   if (error) {
     redirectWithFeedback(editPath, "error", error.message);
   }
 
   revalidate();
-  redirectWithFeedback(listPath, "message", "Curso atualizado com sucesso.");
+  redirectWithFeedback(listPath, "message", warningMessage ?? "Curso atualizado com sucesso.");
 }
 
 export async function deleteCurso(formData: FormData) {

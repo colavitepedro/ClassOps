@@ -7,10 +7,12 @@ import { MetricCard } from "@/components/dashboard/MetricCard";
 import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { LinkButton } from "@/components/ui/link-button";
 import { requireTecnico } from "@/lib/auth";
+import { parseIdTokenFromLookup } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import {
@@ -81,11 +83,7 @@ function parseTipo(value: string | undefined) {
 }
 
 function parseIdLab(value: string | undefined) {
-  const parsed = Number(value);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    return null;
-  }
-  return parsed;
+  return parseIdTokenFromLookup(value ?? null);
 }
 
 function parseSaldo(value: string | undefined) {
@@ -211,6 +209,12 @@ export default async function EstoqueConsultaPage({
 
   const items = (itemData ?? []) as ItemRow[];
   const labs = (laboratorios ?? []) as LaboratorioRow[];
+  const selectedLabLookup = idLab
+    ? (() => {
+        const lab = labs.find((row) => row.id_lab === idLab);
+        return lab ? `${lab.nome_lab} | #${lab.id_lab}` : "";
+      })()
+    : "";
 
   let stockBalances: StockBalanceRawRow[] = [];
   let stockErrorMessage: string | null = null;
@@ -391,18 +395,15 @@ export default async function EstoqueConsultaPage({
                 <option value="C">Consumível</option>
               </select>
 
-              <select
-                name="id_lab"
-                defaultValue={idLab ? String(idLab) : ""}
-                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
-              >
-                <option value="">Todos os laboratórios</option>
-                {labs.map((lab) => (
-                  <option key={lab.id_lab} value={lab.id_lab}>
-                    {lab.nome_lab}
-                  </option>
-                ))}
-              </select>
+              <div className="space-y-1">
+                <FkAutocomplete
+                  name="id_lab"
+                  defaultValue={selectedLabLookup}
+                  placeholder="Filtrar laboratório (nome ou #ID)"
+                  className="h-11"
+                  options={labs.map((lab) => `${lab.nome_lab} | #${lab.id_lab}`)}
+                />
+              </div>
 
               <select
                 name="saldo"

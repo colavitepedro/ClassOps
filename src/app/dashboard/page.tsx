@@ -383,8 +383,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </section>
       )}
 
-      <section className="grid gap-6 xl:grid-cols-2">
-        <Card className="p-5 sm:p-6">
+      <section className="grid items-stretch gap-6 xl:grid-cols-2">
+        <Card className="h-full p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Agenda do mês</h2>
@@ -406,7 +406,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           </div>
         </Card>
 
-        <Card className="p-5 sm:p-6">
+        <Card className="h-full p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Estoque do mês</h2>
@@ -464,8 +464,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           })}
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-2">
-        <Card className="p-5 sm:p-6">
+      <section className="grid items-stretch gap-6 xl:grid-cols-2">
+        <Card className="h-full p-5 sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Próximas aulas</h2>
             <Link
@@ -498,7 +498,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           </div>
         </Card>
 
-        <Card className="p-5 sm:p-6">
+        <Card className="h-full p-5 sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
               Aulas concluídas
@@ -534,8 +534,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
         </Card>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1.1fr_0.9fr]">
-        <Card className="p-5 sm:p-6">
+      <section className="grid items-stretch gap-6 xl:grid-cols-2">
+        <Card className="h-full p-5 sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
               Laboratórios em destaque
@@ -569,7 +569,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           </div>
         </Card>
 
-        <Card className="p-5 sm:p-6">
+        <Card className="h-full p-5 sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Resumo de estoque</h2>
             <Link

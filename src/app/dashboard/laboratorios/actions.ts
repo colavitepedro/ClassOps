@@ -9,6 +9,7 @@ import {
   asPositiveInt,
   redirectWithFeedback,
 } from "@/lib/dashboard";
+import { resolveLookupId } from "@/lib/fk-lookup";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const listPath = "/dashboard/laboratorios";
@@ -16,16 +17,6 @@ const listPath = "/dashboard/laboratorios";
 function revalidate() {
   revalidatePath("/dashboard");
   revalidatePath(listPath);
-}
-
-function parseOptionalTecnicoId(raw: FormDataEntryValue | null) {
-  const value = String(raw ?? "").trim();
-
-  if (!value) {
-    return null;
-  }
-
-  return asPositiveInt(value, "técnico responsável");
 }
 
 export async function createLaboratorio(formData: FormData) {
@@ -38,8 +29,18 @@ export async function createLaboratorio(formData: FormData) {
   let idTecResponsavel: number | null = null;
 
   if (isAdmin) {
+    const supabase = await createSupabaseServerClient();
     try {
-      idTecResponsavel = parseOptionalTecnicoId(formData.get("id_tec_responsavel"));
+      idTecResponsavel = await resolveLookupId({
+        supabase,
+        directValue: formData.get("id_tec_responsavel"),
+        lookupValue: formData.get("tecnico_search"),
+        table: "tecnico",
+        idColumn: "id_tec",
+        labelColumn: "nome_tec",
+        fieldLabel: "técnico responsável",
+        required: false,
+      });
     } catch (error) {
       redirectWithFeedback(
         listPath,
@@ -80,9 +81,6 @@ export async function updateLaboratorio(formData: FormData) {
 
   try {
     idLab = asPositiveInt(formData.get("id_lab"), "laboratório");
-    if (isAdmin) {
-      idTecResponsavel = parseOptionalTecnicoId(formData.get("id_tec_responsavel"));
-    }
   } catch (error) {
     redirectWithFeedback(
       listPath,
@@ -101,6 +99,27 @@ export async function updateLaboratorio(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
+  if (isAdmin) {
+    try {
+      idTecResponsavel = await resolveLookupId({
+        supabase,
+        directValue: formData.get("id_tec_responsavel"),
+        lookupValue: formData.get("tecnico_search"),
+        table: "tecnico",
+        idColumn: "id_tec",
+        labelColumn: "nome_tec",
+        fieldLabel: "técnico responsável",
+        required: false,
+      });
+    } catch (error) {
+      redirectWithFeedback(
+        editPath,
+        "error",
+        error instanceof Error ? error.message : "Técnico inválido.",
+      );
+    }
+  }
+
   const payload = {
     nome_lab: nomeLab,
     local_lab: localLab,

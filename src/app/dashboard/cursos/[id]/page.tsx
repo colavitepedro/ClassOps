@@ -24,6 +24,12 @@ interface EditCursoPageProps {
   searchParams: SearchParams;
 }
 
+type CursoRow = {
+  id_curso: number;
+  nome: string;
+  observacoes?: string | null;
+};
+
 export default async function EditCursoPage({
   params,
   searchParams,
@@ -34,11 +40,12 @@ export default async function EditCursoPage({
   const idCurso = parseRouteId(resolvedParams.id);
 
   const supabase = await createSupabaseServerClient();
-  const { data: curso } = await supabase
+  const { data } = await supabase
     .from("curso")
-    .select("id_curso, nome, cor_hex")
+    .select("*")
     .eq("id_curso", idCurso)
     .maybeSingle();
+  const curso = data as CursoRow | null;
 
   if (!curso) {
     notFound();
@@ -72,7 +79,14 @@ export default async function EditCursoPage({
         >
           <input type="hidden" name="id_curso" value={curso.id_curso} />
           <Input aria-label="Nome do curso" name="nome" defaultValue={curso.nome} required />
-          <Input aria-label="Cor (hex)" name="cor_hex" defaultValue={curso.cor_hex ?? ""} />
+          <textarea
+            aria-label="Observação"
+            name="observacoes"
+            rows={4}
+            defaultValue={curso.observacoes ?? ""}
+            placeholder="Observação (opcional)"
+            className="w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm text-[color:var(--color-fg)] shadow-sm placeholder:text-[color:var(--color-muted)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+          />
           <Button type="submit" className="w-full">
             <Icons.check aria-hidden="true" className="h-5 w-5" />
             Salvar alterações
