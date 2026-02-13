@@ -129,7 +129,7 @@ function movementTag(tipo: "E" | "S" | "A", direcao: string | null) {
 
   if (tipo === "S") {
     return {
-      label: "SaÃ­da",
+      label: "Saída",
       className:
         "border-[color:var(--tone-danger-border)] bg-[color:var(--tone-danger-bg)] text-[color:var(--tone-danger-fg)]",
     };
@@ -160,7 +160,7 @@ function itemTypeTag(tipo: "A" | "B" | "C") {
   }
 
   return {
-    label: "ConsumÃ­vel",
+    label: "Consumível",
     className:
       "border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] text-[color:var(--tone-success-fg)]",
   };
@@ -398,7 +398,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
   }
   if (movementFilters.idLab) {
     const labName = laboratorios?.find((lab) => lab.id_lab === movementFilters.idLab)?.nome_lab;
-    activeFilterLabels.push(`LaboratÃ³rio: ${labName ?? movementFilters.idLab}`);
+    activeFilterLabels.push(`Laboratório: ${labName ?? movementFilters.idLab}`);
   }
   if (movementFilters.idItem) {
     const itemName = itens?.find((item) => item.id_item === movementFilters.idItem)?.nome_item;
@@ -414,7 +414,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
     activeFilterLabels.push(`De: ${movementFilters.dataInicio}`);
   }
   if (movementFilters.dataFim) {
-    activeFilterLabels.push(`AtÃ©: ${movementFilters.dataFim}`);
+    activeFilterLabels.push(`Até: ${movementFilters.dataFim}`);
   }
 
   const selectedMovLabLookup = movementFilters.idLab
@@ -439,7 +439,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
     <div className="space-y-6">
       <CrudPageHeader
         title="Estoque"
-        description="GestÃ£o operacional com fluxos separados por categoria e histÃ³rico completo de movimentaÃ§Ãµes."
+        description="Gestão operacional com fluxos separados por categoria e histórico completo de movimentações."
         createHref="/dashboard/estoque/consulta"
         createLabel="Consultar estoque"
         createIcon="search"
@@ -453,7 +453,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
           <div>
             <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Central de estoque</h2>
             <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-              Cadastre por tipo, registre entradas e saidas e acompanhe itens sem saldo.
+              Cadastre por tipo, registre entradas e saídas e acompanhe itens sem saldo.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -467,13 +467,13 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         </div>
         <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
           <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-2 text-[color:var(--color-muted)]">
-            Equipamento: controle patrimonial, sem movimentacao de saldo.
+            Equipamento: controle patrimonial, sem movimentação de saldo.
           </div>
           <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-2 text-[color:var(--color-muted)]">
-            Reagente: validade, risco e identificacao tecnica.
+            Reagente: validade, risco e identificação técnica.
           </div>
           <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-2 text-[color:var(--color-muted)]">
-            Consumivel: reposicao recorrente e descarte.
+            Consumível: reposição recorrente e descarte.
           </div>
         </div>
       </Card>
@@ -507,7 +507,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         >
           <p className="flex items-center gap-2 font-semibold text-[color:var(--color-fg)]">
             <Icons.check className="h-4 w-4" aria-hidden="true" />
-            Adicionar consumÃ­vel
+            Adicionar consumível
           </p>
           <p className="mt-1 text-xs text-[color:var(--color-muted)]">Controle de descarte</p>
         </Link>
@@ -518,9 +518,9 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         >
           <p className="flex items-center gap-2 font-semibold text-[color:var(--color-fg)]">
             <Icons.chart className="h-4 w-4" aria-hidden="true" />
-            Registrar movimentaÃ§Ã£o
+            Registrar movimentação
           </p>
-          <p className="mt-1 text-xs text-[color:var(--color-muted)]">Entradas, saÃ­das e ajustes</p>
+          <p className="mt-1 text-xs text-[color:var(--color-muted)]">Entradas, saídas e ajustes</p>
         </Link>
 
         <Link
@@ -531,7 +531,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
             <Icons.search className="h-4 w-4" aria-hidden="true" />
             Itens com saldo zero
           </p>
-          <p className="mt-1 text-xs text-[color:var(--tone-danger-fg)]">Veja faltas para reposiÃ§Ã£o</p>
+          <p className="mt-1 text-xs text-[color:var(--tone-danger-fg)]">Veja faltas para reposição</p>
         </Link>
       </section>
 
@@ -539,7 +539,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         <MetricCard
           title="Itens cadastrados"
           value={String(itemCount.count ?? 0)}
-          hint="CatÃ¡logo de materiais"
+          hint="Catálogo de materiais"
           emphasis="info"
         />
         <MetricCard
@@ -549,9 +549,9 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
           emphasis="violet"
         />
         <MetricCard
-          title="MovimentaÃ§Ãµes no mÃªs"
+          title="Movimentações no mês"
           value={String(movimentacoesMesCount.count ?? 0)}
-          hint="Entradas, saÃ­das e ajustes"
+          hint="Entradas, saídas e ajustes"
           emphasis="warning"
         />
         <MetricCard
@@ -567,10 +567,10 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div>
                 <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-                  Filtros de movimentaÃ§Ã£o
+                  Filtros de movimentação
                 </h2>
                 <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-                  Filtre por tipo, laboratÃ³rio, item, vÃ­nculo com aula e perÃ­odo.
+                  Filtre por tipo, laboratório, item, vínculo com aula e período.
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -598,7 +598,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                 <Input
                   name="mov_q"
                   defaultValue={movementFilters.term}
-                  placeholder="Item, laboratÃ³rio, turma ou tÃ©cnico"
+                  placeholder="Item, laboratório, turma ou técnico"
                   className="h-11 min-w-0"
                 />
               </div>
@@ -614,19 +614,19 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                 >
                   <option value="all">Todos os tipos</option>
                   <option value="E">Entrada</option>
-                  <option value="S">SaÃ­da</option>
+                  <option value="S">Saída</option>
                   <option value="A">Ajuste</option>
                 </select>
               </div>
 
               <div className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-                  LaboratÃ³rio
+                  Laboratório
                 </label>
                 <FkAutocomplete
                   name="mov_lab"
                   defaultValue={selectedMovLabLookup}
-                  placeholder="Digite o laboratÃ³rio (nome ou #ID)"
+                  placeholder="Digite o laboratório (nome ou #ID)"
                   options={(laboratorios ?? []).map((lab) => lab.nome_lab + " | #" + lab.id_lab)}
                   className="h-11 min-w-0"
                 />
@@ -665,7 +665,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
 
               <div className="space-y-2">
                 <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-                  PerÃ­odo
+                  Período
                 </label>
                 <div className="grid grid-cols-2 gap-2">
                   <Input
@@ -721,7 +721,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                 Cadastros por categoria
               </h2>
               <p className="mt-2 text-sm text-[color:var(--color-muted)]">
-                Cada tipo possui pÃ¡gina isolada para reduzir erros e facilitar o preenchimento.
+                Cada tipo possui página isolada para reduzir erros e facilitar o preenchimento.
               </p>
 
               <div className="mt-4 space-y-2">
@@ -744,7 +744,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                   className="flex items-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] px-3 py-2 text-sm text-[color:var(--tone-success-fg)]"
                 >
                   <Icons.check className="h-4 w-4" aria-hidden="true" />
-                  Adicionar consumÃ­vel
+                  Adicionar consumível
                 </Link>
               </div>
             </Card>
@@ -758,7 +758,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
               }
             >
               <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-                Registrar movimentaÃ§Ã£o
+                Registrar movimentação
               </h2>
 
               <div className="mt-4 grid gap-2 text-xs sm:grid-cols-3">
@@ -766,14 +766,14 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                   Entrada: soma no saldo.
                 </div>
                 <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-danger-border)] bg-[color:var(--tone-danger-bg)] px-3 py-2 text-[color:var(--tone-danger-fg)]">
-                  SaÃ­da: reduz o saldo.
+                  Saída: reduz o saldo.
                 </div>
                 <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-3 py-2 text-[color:var(--tone-warning-fg)]">
-                  Ajuste: exige direÃ§Ã£o + ou -.
+                  Ajuste: exige direção + ou -.
                 </div>
               </div>
               <div className="mt-2 rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-2 text-xs text-[color:var(--tone-info-fg)]">
-                Equipamentos nÃ£o entram em movimentaÃ§Ãµes de saldo.
+                Equipamentos não entram em movimentações de saldo.
               </div>
 
               <StockMovementForm
@@ -801,7 +801,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                 <table className="min-w-full text-sm">
                   <thead>
                     <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
-                      <th className="px-2 py-2 font-medium">LaboratÃ³rio</th>
+                      <th className="px-2 py-2 font-medium">Laboratório</th>
                       <th className="px-2 py-2 font-medium">Item</th>
                       <th className="px-2 py-2 font-medium">Tipo</th>
                       <th className="px-2 py-2 font-medium">Quantidade</th>
@@ -839,7 +839,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
               </div>
             ) : (
               <p className="mt-4 text-sm text-[color:var(--color-muted)]">
-                Ainda nÃ£o hÃ¡ saldos registrados.
+                Ainda não há saldos registrados.
               </p>
             )}
           </Card>
@@ -847,7 +847,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
           <Card className="p-5 sm:p-6">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-                Ãšltimas movimentaÃ§Ãµes
+                Últimas movimentações
               </h2>
               <span className="text-sm text-[color:var(--color-muted)]">
                 {movimentacoes.length} registro(s)
@@ -856,7 +856,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
 
             {!selectedEstoque && movementFilters.idLab ? (
               <p className="mt-4 rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-3 py-2 text-sm text-[color:var(--tone-warning-fg)]">
-                O laboratÃ³rio filtrado ainda nÃ£o possui histÃ³rico de movimentaÃ§Ã£o.
+                O laboratório filtrado ainda não possui histórico de movimentação.
               </p>
             ) : null}
 
@@ -866,12 +866,12 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                   <thead>
                     <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
                       <th className="px-2 py-2 font-medium">Quando</th>
-                      <th className="px-2 py-2 font-medium">LaboratÃ³rio</th>
+                      <th className="px-2 py-2 font-medium">Laboratório</th>
                       <th className="px-2 py-2 font-medium">Item</th>
                       <th className="px-2 py-2 font-medium">Mov.</th>
                       <th className="px-2 py-2 font-medium">Qtd.</th>
                       <th className="px-2 py-2 font-medium">Aula</th>
-                      <th className="px-2 py-2 font-medium">ResponsÃ¡vel</th>
+                      <th className="px-2 py-2 font-medium">Responsável</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -925,7 +925,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                                 </p>
                               </>
                             ) : (
-                              <span className="text-[color:var(--color-muted)]">Sem vÃ­nculo</span>
+                              <span className="text-[color:var(--color-muted)]">Sem vínculo</span>
                             )}
                           </td>
                           <td className="px-2 py-3">{mov.tecnico?.nome_tec ?? "-"}</td>
@@ -937,7 +937,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
               </div>
             ) : (
               <p className="mt-4 text-sm text-[color:var(--color-muted)]">
-                Nenhuma movimentaÃ§Ã£o encontrada para os filtros atuais.
+                Nenhuma movimentação encontrada para os filtros atuais.
               </p>
             )}
           </Card>
@@ -946,4 +946,3 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
     </div>
   );
 }
-

@@ -97,7 +97,7 @@ export function StockMovementForm({
           required
         />
         <p className="px-1 text-xs text-[color:var(--color-muted)]">
-          Digite para filtrar e selecione uma sugestao.
+          Digite para filtrar e selecione uma sugestão.
         </p>
       </div>
 
@@ -111,19 +111,19 @@ export function StockMovementForm({
         {selectedLabId ? (
           <p className="px-1 text-xs text-[color:var(--color-muted)]">
             {showingFallbackCatalog
-              ? "Nao ha itens com historico nesse laboratorio. Exibindo catalogo permitido."
-              : `${scopedItems.length} item(ns) disponivel(is) para o laboratorio selecionado.`}
+              ? "Não há itens com histórico nesse laboratório. Exibindo catálogo permitido."
+              : `${scopedItems.length} item(ns) disponível(is) para o laboratório selecionado.`}
           </p>
         ) : (
           <p className="px-1 text-xs text-[color:var(--color-muted)]">
-            Selecione o laboratorio primeiro para priorizar os itens desse estoque.
+            Selecione o laboratório primeiro para priorizar os itens desse estoque.
           </p>
         )}
       </div>
 
       {items.length === 0 ? (
         <p className="text-xs text-[color:var(--color-muted)]">
-          Nenhum reagente/consumivel disponivel para movimentacao.
+          Nenhum reagente/consumível disponível para movimentação.
         </p>
       ) : null}
 
@@ -135,7 +135,7 @@ export function StockMovementForm({
           required
         >
           <option value="E">Entrada (E)</option>
-          <option value="S">Saida (S)</option>
+          <option value="S">Saída (S)</option>
           <option value="A">Ajuste (A)</option>
         </select>
         <select
@@ -143,7 +143,7 @@ export function StockMovementForm({
           className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
           defaultValue=""
         >
-          <option value="">Direcao do ajuste</option>
+          <option value="">Direção do ajuste</option>
           <option value="+">+</option>
           <option value="-">-</option>
         </select>
@@ -165,21 +165,20 @@ export function StockMovementForm({
           options={aulaOptions}
         />
         <p className="px-1 text-xs text-[color:var(--color-muted)]">
-          A aula vinculada precisa ser do mesmo laboratorio da movimentacao.
+          A aula vinculada precisa ser do mesmo laboratório da movimentação.
         </p>
       </div>
 
       <textarea
         name="observacao"
         className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm"
-        placeholder="Observacao (opcional)"
+        placeholder="Observação (opcional)"
       />
 
       <Button type="submit" variant="secondary" className={`w-full ${buttonClassName}`}>
         <Icons.check aria-hidden="true" className="h-5 w-5" />
-        Registrar movimentacao
+        Registrar movimentação
       </Button>
     </form>
   );
 }
-

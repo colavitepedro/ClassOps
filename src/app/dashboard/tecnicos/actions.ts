@@ -29,7 +29,7 @@ export async function updateTecnico(formData: FormData) {
     redirectWithFeedback(
       listPath,
       "error",
-      error instanceof Error ? error.message : "Tecnico invalido.",
+      error instanceof Error ? error.message : "Técnico inválido.",
     );
   }
 
@@ -41,7 +41,7 @@ export async function updateTecnico(formData: FormData) {
     redirectWithFeedback(
       `${listPath}/${idTec}`,
       "error",
-      "Informe o nome do tecnico.",
+      "Informe o nome do técnico.",
     );
   }
 
@@ -49,7 +49,7 @@ export async function updateTecnico(formData: FormData) {
     redirectWithFeedback(
       `${listPath}/${idTec}`,
       "error",
-      "Nao e permitido desativar o proprio usuario logado.",
+      "Não é permitido desativar o próprio usuário logado.",
     );
   }
 
@@ -73,7 +73,7 @@ export async function updateTecnico(formData: FormData) {
     redirectWithFeedback(
       `${listPath}/${idTec}`,
       "error",
-      currentTecnicoError?.message ?? "Tecnico nao encontrado.",
+      currentTecnicoError?.message ?? "Técnico não encontrado.",
     );
   }
 
@@ -102,7 +102,7 @@ export async function updateTecnico(formData: FormData) {
       redirectWithFeedback(
         `${listPath}/${idTec}`,
         "error",
-        "Nao e permitido remover/desativar o ultimo administrador ativo do sistema.",
+        "Não é permitido remover/desativar o último administrador ativo do sistema.",
       );
     }
   }
@@ -126,7 +126,7 @@ export async function updateTecnico(formData: FormData) {
     redirectWithFeedback(
       listPath,
       "message",
-      "Tecnico desativado com sucesso. As aulas desse tecnico foram ocultadas.",
+      "Técnico desativado com sucesso. As aulas desse técnico foram ocultadas.",
     );
   }
 
@@ -134,10 +134,9 @@ export async function updateTecnico(formData: FormData) {
     redirectWithFeedback(
       listPath,
       "message",
-      "Tecnico reativado com sucesso. As aulas desse tecnico voltaram a aparecer.",
+      "Técnico reativado com sucesso. As aulas desse técnico voltaram a aparecer.",
     );
   }
 
-  redirectWithFeedback(listPath, "message", "Tecnico atualizado com sucesso.");
+  redirectWithFeedback(listPath, "message", "Técnico atualizado com sucesso.");
 }
-
