@@ -173,7 +173,7 @@ export default function HomePage() {
             </p>
 
             <div className="mt-6 flex flex-wrap gap-3">
-              <LinkButton href="/signup" size="lg">
+              <LinkButton href="/signup" size="lg" className={subtleBlueButtonClass}>
                 Começar agora
               </LinkButton>
               <LinkButton href="#funcionalidades" variant="secondary" size="lg">
