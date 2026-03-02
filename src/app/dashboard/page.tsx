@@ -9,6 +9,11 @@ import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icons";
 import { requireTecnico } from "@/lib/auth";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import {
+  buildTurmaBaseLabel,
+  buildTurmaLabelMap,
+  type TurmaLabelInput,
+} from "@/lib/turma-label";
 
 type SearchParams = Promise<{
   error?: string;
@@ -27,6 +32,15 @@ const quickCardStyles = [
 ] as const;
 
 const MOV_DAILY_SAMPLE_LIMIT = 2500;
+
+interface DashboardAulaView {
+  id_aula: number;
+  data_aula: string;
+  inicio_aula: string;
+  fim_aula: string;
+  turma: TurmaLabelInput | null;
+  laboratorio: { id_lab?: number | null; nome_lab?: string | null } | null;
+}
 
 function monthStartIso() {
   const now = new Date();
@@ -89,7 +103,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     supabase
       .from("aula")
       .select(
-        "id_aula, data_aula, inicio_aula, fim_aula, turma:id_turma(codigo_turma), laboratorio:id_lab(nome_lab)",
+        "id_aula, data_aula, inicio_aula, fim_aula, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(id_lab,nome_lab)",
       )
       .gte("data_aula", today)
       .order("data_aula")
@@ -98,7 +112,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     supabase
       .from("aula")
       .select(
-        "id_aula, data_aula, inicio_aula, fim_aula, turma:id_turma(codigo_turma), laboratorio:id_lab(nome_lab)",
+        "id_aula, data_aula, inicio_aula, fim_aula, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(id_lab,nome_lab)",
       )
       .lt("data_aula", today)
       .order("data_aula", { ascending: false })
@@ -124,9 +138,33 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       .limit(MOV_DAILY_SAMPLE_LIMIT),
   ]);
 
-  const aulasProximas = aulasProximasResult.data ?? [];
-  const aulasRecentes = aulasRecentesResult.data ?? [];
+  const aulasProximas = (aulasProximasResult.data ?? []) as DashboardAulaView[];
+  const aulasRecentes = (aulasRecentesResult.data ?? []) as DashboardAulaView[];
   const labs = labsResult.data ?? [];
+  const turmasDashboard = Array.from(
+    new Map(
+      [...aulasProximas, ...aulasRecentes]
+        .map((aula) => aula.turma)
+        .filter((turma): turma is TurmaLabelInput => Boolean(turma))
+        .map((turma) => [turma.id_turma, turma] as const),
+    ).values(),
+  );
+  const turmaDashboardLabels = buildTurmaLabelMap(turmasDashboard);
+
+  function resolveTurmaDashboardLabel(turma: DashboardAulaView["turma"]) {
+    if (!turma) {
+      return "Turma";
+    }
+    return turmaDashboardLabels.get(turma.id_turma) ?? buildTurmaBaseLabel(turma);
+  }
+
+  function formatDashboardAulaMeta(aula: DashboardAulaView) {
+    const dateLabel = new Intl.DateTimeFormat("pt-BR").format(
+      new Date(`${aula.data_aula}T00:00:00`),
+    );
+    const labName = aula.laboratorio?.nome_lab?.trim() || "Laboratório";
+    return `${dateLabel} ${aula.inicio_aula.slice(0, 5)}-${aula.fim_aula.slice(0, 5)} | ${labName}`;
+  }
 
   const aulasHojeTotal = aulasHojeCount.count ?? 0;
   const aulasFuturasTotal = aulasFuturasCount.count ?? 0;
@@ -482,12 +520,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   key={aula.id_aula}
                   tone="future"
                   badgeLabel="Próxima"
-                  title={`${aula.turma?.codigo_turma ?? "Turma"} | ${
-                    aula.laboratorio?.nome_lab ?? "Laboratório"
-                  }`}
-                  meta={`${new Intl.DateTimeFormat("pt-BR").format(
-                    new Date(`${aula.data_aula}T00:00:00`),
-                  )} ${aula.inicio_aula.slice(0, 5)}-${aula.fim_aula.slice(0, 5)}`}
+                  title={resolveTurmaDashboardLabel(aula.turma)}
+                  meta={formatDashboardAulaMeta(aula)}
                 />
               ))
             ) : (
@@ -517,12 +551,8 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                   key={aula.id_aula}
                   tone="past"
                   badgeLabel="Concluída"
-                  title={`${aula.turma?.codigo_turma ?? "Turma"} | ${
-                    aula.laboratorio?.nome_lab ?? "Laboratório"
-                  }`}
-                  meta={`${new Intl.DateTimeFormat("pt-BR").format(
-                    new Date(`${aula.data_aula}T00:00:00`),
-                  )} ${aula.inicio_aula.slice(0, 5)}-${aula.fim_aula.slice(0, 5)}`}
+                  title={resolveTurmaDashboardLabel(aula.turma)}
+                  meta={formatDashboardAulaMeta(aula)}
                 />
               ))
             ) : (
@@ -597,4 +627,3 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     </div>
   );
 }
-

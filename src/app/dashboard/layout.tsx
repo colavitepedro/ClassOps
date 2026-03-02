@@ -10,7 +10,6 @@ export default async function DashboardLayout({
 
   return (
     <AdminShell
-      user={session.user}
       tecnicoNome={session.tecnico.nome_tec}
       isAdmin={session.tecnico.is_admin}
     >

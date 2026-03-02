@@ -1,16 +1,13 @@
-import type { User } from "@supabase/supabase-js";
-
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import { AdminTopbar } from "@/components/layout/AdminTopbar";
 
 interface AdminShellProps {
   children: React.ReactNode;
-  user: User;
   tecnicoNome: string;
   isAdmin: boolean;
 }
 
-export function AdminShell({ children, user, tecnicoNome, isAdmin }: AdminShellProps) {
+export function AdminShell({ children, tecnicoNome, isAdmin }: AdminShellProps) {
   return (
     <div className="min-h-screen">
       <div className="relative min-h-screen">
@@ -48,7 +45,7 @@ export function AdminShell({ children, user, tecnicoNome, isAdmin }: AdminShellP
         <AdminSidebar isAdmin={isAdmin} />
 
         <div className="min-h-screen transition-[padding] duration-200 ease-out lg:pl-72 lg:peer-checked/collapse:pl-20">
-          <AdminTopbar user={user} tecnicoNome={tecnicoNome} isAdmin={isAdmin} />
+          <AdminTopbar tecnicoNome={tecnicoNome} isAdmin={isAdmin} />
           <main
             id="dashboard-main"
             tabIndex={-1}

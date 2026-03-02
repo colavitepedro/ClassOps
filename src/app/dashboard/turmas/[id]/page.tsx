@@ -1,6 +1,6 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { BackLink } from "@/components/crud/BackLink";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
 import { Button } from "@/components/ui/button";
@@ -66,13 +66,7 @@ export default async function EditTurmaPage({
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <Link
-          href="/dashboard/turmas"
-          className="inline-flex items-center gap-2 text-sm text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)] hover:underline"
-        >
-          <Icons.arrowLeft aria-hidden="true" className="h-4 w-4" />
-          Voltar para turmas
-        </Link>
+        <BackLink href="/dashboard/turmas" label="Voltar para turmas" />
         <h1 className="text-2xl font-semibold text-[color:var(--color-fg)]">
           Editar turma
         </h1>

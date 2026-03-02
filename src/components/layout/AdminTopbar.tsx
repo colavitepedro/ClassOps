@@ -1,6 +1,4 @@
 "use client";
-
-import type { User } from "@supabase/supabase-js";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -10,7 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icons";
 
 interface AdminTopbarProps {
-  user: User;
   tecnicoNome: string;
   isAdmin: boolean;
 }
@@ -30,7 +27,7 @@ function toggleDashboardCheckbox(id: string) {
   el.checked = !el.checked;
 }
 
-export function AdminTopbar({ user, tecnicoNome, isAdmin }: AdminTopbarProps) {
+export function AdminTopbar({ tecnicoNome, isAdmin }: AdminTopbarProps) {
   const pathname = usePathname();
   const title = resolveTitle(pathname);
 
@@ -86,10 +83,11 @@ export function AdminTopbar({ user, tecnicoNome, isAdmin }: AdminTopbarProps) {
             <span className="h-2 w-2 rounded-full bg-[color:var(--color-success)]" />
           </Link>
 
-          <span className="hidden self-center text-sm text-[color:var(--color-muted)] lg:inline">
-            {user.email}
-            {isAdmin ? " | Admin" : ""}
-          </span>
+          {isAdmin ? (
+            <span className="hidden self-center rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-muted)] lg:inline-flex">
+              Admin
+            </span>
+          ) : null}
 
           <form action={signOut}>
             <Button variant="secondary" type="submit" className="w-full sm:w-auto">

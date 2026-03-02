@@ -1,5 +1,4 @@
-import Link from "next/link";
-
+import { BackLink } from "@/components/crud/BackLink";
 import { LinkButton } from "@/components/ui/link-button";
 import { type ButtonVariant } from "@/components/ui/button";
 import { type IconName, Icons } from "@/components/ui/icons";
@@ -33,13 +32,7 @@ export function CrudPageHeader({
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
       <div className="space-y-2">
         {backHref ? (
-          <Link
-            href={backHref}
-            className="inline-flex items-center gap-2 text-sm text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)] hover:underline"
-          >
-            <Icons.arrowLeft aria-hidden="true" className="h-4 w-4" />
-            {backLabel}
-          </Link>
+          <BackLink href={backHref} label={backLabel} />
         ) : null}
         <h1 className="text-2xl font-semibold text-[color:var(--color-fg)] sm:text-3xl">
           {title}

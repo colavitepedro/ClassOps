@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { BackLink } from "@/components/crud/BackLink";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
 import { Button } from "@/components/ui/button";
@@ -69,13 +70,7 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <Link
-          href={backHref}
-          className="inline-flex items-center gap-2 text-sm text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)] hover:underline"
-        >
-          <Icons.arrowLeft aria-hidden="true" className="h-4 w-4" />
-          Voltar
-        </Link>
+        <BackLink href={backHref} label="Voltar" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold text-[color:var(--color-fg)]">Editar aula</h1>
           <Link

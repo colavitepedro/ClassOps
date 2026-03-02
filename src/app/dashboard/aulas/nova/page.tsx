@@ -19,6 +19,7 @@ type SearchParams = Promise<{
   error?: string;
   message?: string;
   mes?: string;
+  data?: string;
 }>;
 
 interface NewAulaPageProps {
@@ -34,15 +35,40 @@ function normalizeMonth(value: string | undefined) {
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
+function normalizeDate(value: string | undefined) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return undefined;
+  }
+
+  const [year, month, day] = value.split("-").map(Number);
+  const parsed = new Date(Date.UTC(year, month - 1, day));
+
+  if (
+    parsed.getUTCFullYear() !== year ||
+    parsed.getUTCMonth() !== month - 1 ||
+    parsed.getUTCDate() !== day
+  ) {
+    return undefined;
+  }
+
+  return value;
+}
+
 const subtleBlueButtonClass =
   "border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)] shadow-sm hover:border-[color:var(--tone-info-border)] hover:bg-[color:var(--tone-info-bg)] hover:text-[color:var(--tone-info-fg)] hover:brightness-95 hover:shadow-md";
 
 export default async function NewAulaPage({ searchParams }: NewAulaPageProps) {
   await requireTecnico();
   const params = await searchParams;
-  const monthKey = normalizeMonth(params.mes);
+  const selectedDate = normalizeDate(params.data);
+  const monthKey = normalizeMonth(params.mes ?? selectedDate?.slice(0, 7));
   const backHref = `/dashboard/aulas?mes=${monthKey}`;
-  const returnTo = `/dashboard/aulas/nova?mes=${monthKey}`;
+  const returnToQuery = new URLSearchParams();
+  returnToQuery.set("mes", monthKey);
+  if (selectedDate) {
+    returnToQuery.set("data", selectedDate);
+  }
+  const returnTo = `/dashboard/aulas/nova?${returnToQuery.toString()}`;
 
   const supabase = await createSupabaseServerClient();
   const [{ data: turmas }, { data: laboratorios }] = await Promise.all([
@@ -59,12 +85,13 @@ export default async function NewAulaPage({ searchParams }: NewAulaPageProps) {
     includeProfessor: true,
   });
   const todayIso = new Date().toISOString().slice(0, 10);
+  const defaultDate = selectedDate ?? todayIso;
 
   return (
     <div className="space-y-6">
       <CrudPageHeader
         title="Cadastrar aula"
-        description="Tela dedicada para cadastro. A agenda principal fica focada em visualização e edição rápida."
+        description="Tela dedicada ao cadastro. A agenda principal permanece focada na visualização e na edição rápida."
         backHref={backHref}
         backLabel="Voltar para agenda"
       />
@@ -91,7 +118,7 @@ export default async function NewAulaPage({ searchParams }: NewAulaPageProps) {
             required
           />
 
-          <Input type="date" name="data_aula" defaultValue={todayIso} required />
+          <Input type="date" name="data_aula" defaultValue={defaultDate} required />
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Input type="time" name="inicio_aula" required />
