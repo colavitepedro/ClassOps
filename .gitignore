@@ -46,3 +46,8 @@ Thumbs.db
 Desktop.ini
 *.swp
 *.swo
+
+# local data-import workflow (planilhas / estoque reagentes)
+/excel/
+/supabase/scripts/*estoque-reagentes*
+/supabase/scripts/create-test-user.mjs

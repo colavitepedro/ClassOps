@@ -805,6 +805,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                       <th className="px-2 py-2 font-medium">Item</th>
                       <th className="px-2 py-2 font-medium">Tipo</th>
                       <th className="px-2 py-2 font-medium">Quantidade</th>
+                      <th className="px-2 py-2 font-medium">Detalhes</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -830,6 +831,15 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                           </td>
                           <td className="px-2 py-3 font-semibold">
                             {formatNumber(Number(saldo.quantidade_atual ?? 0))}
+                          </td>
+                          <td className="px-2 py-3">
+                            <Link
+                              href={`/dashboard/estoque/item/${saldo.id_item}?from=${encodeURIComponent("/dashboard/estoque")}`}
+                              className="inline-flex items-center gap-1 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1 text-xs font-semibold text-[color:var(--color-fg)] transition hover:border-[color:var(--color-fg)]"
+                            >
+                              <Icons.eye aria-hidden="true" className="h-3.5 w-3.5" />
+                              Ver detalhes
+                            </Link>
                           </td>
                         </tr>
                       );

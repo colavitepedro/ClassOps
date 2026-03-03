@@ -3,7 +3,6 @@ import { redirect } from "next/navigation";
 
 import { CrudPageHeader } from "@/components/crud/CrudPageHeader";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
-import { MetricCard } from "@/components/dashboard/MetricCard";
 import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -31,6 +30,7 @@ type SearchParams = Promise<{
   id_lab?: string;
   saldo?: string;
   ordem?: string;
+  all?: string;
   page?: string;
 }>;
 
@@ -117,6 +117,10 @@ function parsePage(value: string | undefined) {
   return parsed;
 }
 
+function parseShowAll(value: string | undefined) {
+  return value === "1" || value === "true";
+}
+
 function itemTypeTag(tipo: "A" | "B" | "C") {
   if (tipo === "A") {
     return {
@@ -163,6 +167,8 @@ export default async function EstoqueConsultaPage({
   const idLab = parseIdLab(params.id_lab);
   const saldoFilter = parseSaldo(params.saldo);
   const ordem = parseOrdem(params.ordem);
+  const showAll = parseShowAll(params.all);
+  const shouldShowResults = termo.length > 0 || showAll;
   const pageSize = 30;
   const page = parsePage(params.page);
   const rangeFrom = (page - 1) * pageSize;
@@ -184,6 +190,9 @@ export default async function EstoqueConsultaPage({
   if (ordem !== "nome") {
     baseParams.set("ordem", ordem);
   }
+  if (showAll) {
+    baseParams.set("all", "1");
+  }
 
   const returnParams = new URLSearchParams(baseParams);
   if (page > 1) {
@@ -192,26 +201,33 @@ export default async function EstoqueConsultaPage({
   const returnTo =
     returnParams.size > 0 ? `${listPath}?${returnParams.toString()}` : listPath;
 
-  let itemRequest = supabase
-    .from("item_estoque")
-    .select("id_item, id_tec_criador, nome_item, unidade_medida, tipo_controle")
-    .order("nome_item", { ascending: true });
+  const { data: laboratorios, error: labsError } = await supabase
+    .from("laboratorio")
+    .select("id_lab, nome_lab")
+    .order("nome_lab");
 
-  if (termo) {
-    itemRequest = itemRequest.ilike("nome_item", `%${termo}%`);
+  let itemErrorMessage: string | null = null;
+  let items: ItemRow[] = [];
+
+  if (shouldShowResults) {
+    let itemRequest = supabase
+      .from("item_estoque")
+      .select("id_item, id_tec_criador, nome_item, unidade_medida, tipo_controle")
+      .order("nome_item", { ascending: true });
+
+    if (termo) {
+      itemRequest = itemRequest.ilike("nome_item", `%${termo}%`);
+    }
+
+    if (tipo !== "all") {
+      itemRequest = itemRequest.eq("tipo_controle", tipo);
+    }
+
+    const { data: itemData, error: itemError } = await itemRequest;
+    items = ((itemData ?? []) as unknown) as ItemRow[];
+    itemErrorMessage = itemError?.message ?? null;
   }
 
-  if (tipo !== "all") {
-    itemRequest = itemRequest.eq("tipo_controle", tipo);
-  }
-
-  const [{ data: laboratorios, error: labsError }, { data: itemData, error: itemError }] =
-    await Promise.all([
-      supabase.from("laboratorio").select("id_lab, nome_lab").order("nome_lab"),
-      itemRequest,
-    ]);
-
-  const items = ((itemData ?? []) as unknown) as ItemRow[];
   const labs = (laboratorios ?? []) as LaboratorioRow[];
   const selectedLabLookup = idLab
     ? (() => {
@@ -223,7 +239,7 @@ export default async function EstoqueConsultaPage({
   let stockBalances: StockBalanceRawRow[] = [];
   let stockErrorMessage: string | null = null;
 
-  if (items.length > 0) {
+  if (shouldShowResults && items.length > 0) {
     const itemIds = items.map((item) => item.id_item);
     const stockResponse = await supabase
       .from("estoque_item")
@@ -306,10 +322,12 @@ export default async function EstoqueConsultaPage({
     return aLab.localeCompare(bLab, "pt-BR");
   });
 
-  const totalCount = filteredRows.length;
-  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
+  const totalCount = shouldShowResults ? filteredRows.length : 0;
+  const totalPages = shouldShowResults
+    ? Math.max(1, Math.ceil(totalCount / pageSize))
+    : 1;
 
-  if (page > totalPages && totalCount > 0) {
+  if (shouldShowResults && page > totalPages && totalCount > 0) {
     const redirectParams = new URLSearchParams(baseParams);
     if (totalPages > 1) {
       redirectParams.set("page", String(totalPages));
@@ -319,9 +337,12 @@ export default async function EstoqueConsultaPage({
     redirect(redirectTo);
   }
 
-  const rows = filteredRows.slice(rangeFrom, rangeTo + 1);
+  const rows = shouldShowResults ? filteredRows.slice(rangeFrom, rangeTo + 1) : [];
 
-  const queryError = params.error ?? labsError?.message ?? itemError?.message ?? stockErrorMessage;
+  const queryError =
+    params.error ??
+    labsError?.message ??
+    (shouldShowResults ? itemErrorMessage ?? stockErrorMessage : null);
   const saldoPagina = rows.reduce(
     (acc, row) => acc + Number(row.quantidade_atual ?? 0),
     0,
@@ -338,6 +359,9 @@ export default async function EstoqueConsultaPage({
   const activeFilterLabels: string[] = [];
   if (termo) {
     activeFilterLabels.push(`Busca: ${termo}`);
+  }
+  if (showAll) {
+    activeFilterLabels.push("Mostrando todos");
   }
   if (tipo !== "all") {
     activeFilterLabels.push(`Tipo: ${itemTypeTag(tipo).label}`);
@@ -367,6 +391,22 @@ export default async function EstoqueConsultaPage({
     return pageParams.size > 0 ? `${listPath}?${pageParams.toString()}` : listPath;
   }
 
+  const showAllParams = new URLSearchParams(baseParams);
+  showAllParams.delete("q");
+  showAllParams.delete("page");
+  showAllParams.set("all", "1");
+  const showAllHref =
+    showAllParams.size > 0 ? `${listPath}?${showAllParams.toString()}` : listPath;
+
+  const hideResultsParams = new URLSearchParams(baseParams);
+  hideResultsParams.delete("q");
+  hideResultsParams.delete("all");
+  hideResultsParams.delete("page");
+  const hideResultsHref =
+    hideResultsParams.size > 0
+      ? `${listPath}?${hideResultsParams.toString()}`
+      : listPath;
+
   return (
     <div className="space-y-6">
       <CrudPageHeader
@@ -377,164 +417,199 @@ export default async function EstoqueConsultaPage({
       />
       <FeedbackBanner error={queryError ?? undefined} message={params.message} />
 
-      <div className="space-y-6">
-          <Card className="p-6 sm:p-7">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div>
-                <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-                  Filtros de consulta
-                </h2>
-                <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-                  Filtre por item, tipo, laboratório, saldo e ordenação.
-                </p>
-              </div>
-              <div className="flex items-center gap-2">
+      <div className="space-y-4">
+        <Card className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+                Consulta de itens
+              </h2>
+              <p className="mt-1 text-sm text-[color:var(--color-muted)]">
+                Digite o nome do item para exibir os resultados ou use o ícone para mostrar todos.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {shouldShowResults ? (
                 <span className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-1 text-xs font-semibold text-[color:var(--color-muted)]">
                   {totalCount} registro(s)
                 </span>
-                <span className="rounded-full border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-1 text-[11px] font-semibold text-[color:var(--tone-info-fg)]">
-                  Escopo por laboratório
-                </span>
-                <Link
-                  href={listPath}
-                  className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)]"
-                >
-                  Limpar filtros
-                </Link>
-              </div>
+              ) : null}
+              <span className="rounded-full border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-1 text-[11px] font-semibold text-[color:var(--tone-info-fg)]">
+                Escopo por laboratório
+              </span>
+            </div>
+          </div>
+
+          <form
+            action={listPath}
+            method="get"
+            className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-4"
+          >
+            {showAll ? <input type="hidden" name="all" value="1" /> : null}
+            <div className="space-y-2 md:col-span-2 xl:col-span-2">
+              <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                Buscar por nome
+              </label>
+              <Input
+                name="q"
+                defaultValue={termo}
+                placeholder="Ex.: Ácido clorídrico, pipeta, luva"
+                className="h-10 min-w-0"
+              />
             </div>
 
-            <form
-              action={listPath}
-              method="get"
-              className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3"
-            >
-              <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-                  Buscar
-                </label>
-                <Input name="q" defaultValue={termo} placeholder="Nome do item" className="h-11 min-w-0" />
-              </div>
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                Tipo
+              </label>
+              <select
+                name="tipo"
+                defaultValue={tipo}
+                className="h-10 w-full min-w-0 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+              >
+                <option value="all">Todos os tipos</option>
+                <option value="A">Equipamento</option>
+                <option value="B">Reagente</option>
+                <option value="C">Consumível</option>
+              </select>
+            </div>
 
-              <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-                  Tipo
-                </label>
-                <select
-                  name="tipo"
-                  defaultValue={tipo}
-                  className="h-11 w-full min-w-0 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                Laboratório
+              </label>
+              <FkAutocomplete
+                name="id_lab"
+                defaultValue={selectedLabLookup}
+                placeholder="Nome ou #ID"
+                className="h-10 min-w-0"
+                options={labs.map((lab) => lab.nome_lab + " | #" + lab.id_lab)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                Saldo
+              </label>
+              <select
+                name="saldo"
+                defaultValue={saldoFilter}
+                className="h-10 w-full min-w-0 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+              >
+                <option value="all">Todos os saldos</option>
+                <option value="positive">Somente saldo positivo</option>
+                <option value="zero">Somente saldo zero</option>
+              </select>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                Ordenação
+              </label>
+              <select
+                name="ordem"
+                defaultValue={ordem}
+                className="h-10 w-full min-w-0 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+              >
+                <option value="nome">Ordenar por nome</option>
+                <option value="saldo_desc">Maior saldo</option>
+                <option value="saldo_asc">Menor saldo</option>
+              </select>
+            </div>
+
+            <div className="flex items-end gap-2 md:col-span-2 xl:col-span-2 xl:justify-end">
+              <Button
+                type="submit"
+                variant="secondary"
+                className={"h-10 w-full md:w-auto md:min-w-[150px] " + subtleBlueButtonClass}
+              >
+                <Icons.filter aria-hidden="true" className="h-4 w-4" />
+                Aplicar filtros
+              </Button>
+              <Link
+                href={showAllHref}
+                className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 text-sm font-medium text-[color:var(--tone-info-fg)] transition hover:brightness-95 md:w-auto"
+              >
+                <Icons.eye aria-hidden="true" className="h-4 w-4" />
+                Mostrar todos
+              </Link>
+              <Link
+                href={listPath}
+                className="inline-flex h-10 w-full items-center justify-center rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 text-sm font-medium text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)] md:w-auto"
+              >
+                Limpar
+              </Link>
+              {shouldShowResults ? (
+                <Link
+                  href={hideResultsHref}
+                  className="inline-flex h-10 w-full items-center justify-center rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 text-sm font-medium text-[color:var(--color-muted)] transition hover:border-[color:var(--color-fg)] hover:text-[color:var(--color-fg)] md:w-auto"
                 >
-                  <option value="all">Todos os tipos</option>
-                  <option value="A">Equipamento</option>
-                  <option value="B">Reagente</option>
-                  <option value="C">Consumível</option>
-                </select>
-              </div>
+                  Ocultar
+                </Link>
+              ) : null}
+            </div>
+          </form>
 
-              <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-                  Laboratório
-                </label>
-                <FkAutocomplete
-                  name="id_lab"
-                  defaultValue={selectedLabLookup}
-                  placeholder="Digite o laboratório (nome ou #ID)"
-                  className="h-11 min-w-0"
-                  options={labs.map((lab) => lab.nome_lab + " | #" + lab.id_lab)}
-                />
-              </div>
-
-              <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-                  Saldo
-                </label>
-                <select
-                  name="saldo"
-                  defaultValue={saldoFilter}
-                  className="h-11 w-full min-w-0 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
+          {activeFilterLabels.length > 0 ? (
+            <div className="mt-4 flex flex-wrap gap-2 border-t border-[color:var(--color-border)] pt-3">
+              {activeFilterLabels.map((label) => (
+                <span
+                  key={label}
+                  className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-2.5 py-0.5 text-[11px] text-[color:var(--color-muted)]"
                 >
-                  <option value="all">Todos os saldos</option>
-                  <option value="positive">Somente saldo positivo</option>
-                  <option value="zero">Somente saldo zero</option>
-                </select>
-              </div>
+                  {label}
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </Card>
 
-              <div className="space-y-2">
-                <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-                  Ordenação
-                </label>
-                <select
-                  name="ordem"
-                  defaultValue={ordem}
-                  className="h-11 w-full min-w-0 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-                >
-                  <option value="nome">Ordenar por nome</option>
-                  <option value="saldo_desc">Maior saldo</option>
-                  <option value="saldo_asc">Menor saldo</option>
-                </select>
-              </div>
-
-              <div className="flex items-end md:col-span-2 xl:col-span-3 xl:justify-end">
-                <Button
-                  type="submit"
-                  variant="secondary"
-                  className={"w-full md:w-auto md:min-w-[160px] " + subtleBlueButtonClass}
-                >
-                  <Icons.filter aria-hidden="true" className="h-5 w-5" />
-                  Aplicar filtros
-                </Button>
-              </div>
-            </form>
-
-            {activeFilterLabels.length > 0 ? (
-              <div className="mt-4 space-y-2 border-t border-[color:var(--color-border)] pt-3">
-                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)]">
-                  Filtros ativos
+        {shouldShowResults ? (
+          <>
+            <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              <Card className="p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)]">
+                  Registros
                 </p>
-                <div className="flex flex-wrap gap-2">
-                  {activeFilterLabels.map((label) => (
-                    <span
-                      key={label}
-                      className="rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-2 py-0.5 text-[11px] text-[color:var(--color-muted)]"
-                    >
-                      {label}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ) : null}
-          </Card>
+                <p className="mt-1 text-xl font-semibold text-[color:var(--color-fg)]">
+                  {totalCount}
+                </p>
+                <p className="text-xs text-[color:var(--color-muted)]">
+                  Página {page} de {totalPages}
+                </p>
+              </Card>
+              <Card className="p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)]">
+                  Itens únicos
+                </p>
+                <p className="mt-1 text-xl font-semibold text-[color:var(--color-fg)]">
+                  {itensUnicosPagina}
+                </p>
+                <p className="text-xs text-[color:var(--color-muted)]">Produtos exibidos</p>
+              </Card>
+              <Card className="p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)]">
+                  Saldo da página
+                </p>
+                <p className="mt-1 text-xl font-semibold text-[color:var(--tone-success-fg)]">
+                  {formatNumber(saldoPagina)}
+                </p>
+                <p className="text-xs text-[color:var(--color-muted)]">
+                  {labsNaPagina} laboratório(s) | {equipamentosNaPagina} equipamento(s)
+                </p>
+              </Card>
+              <Card className="p-3">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)]">
+                  Saldo zero
+                </p>
+                <p className="mt-1 text-xl font-semibold text-[color:var(--tone-danger-fg)]">
+                  {saldoZeroNaPagina}
+                </p>
+                <p className="text-xs text-[color:var(--color-muted)]">Sem produto disponível</p>
+              </Card>
+            </section>
 
-        <div className="space-y-6">
-          <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <MetricCard
-              title="Registros encontrados"
-              value={String(totalCount)}
-              hint={`Página ${page} de ${totalPages}`}
-              emphasis="info"
-            />
-            <MetricCard
-              title="Itens únicos (página)"
-              value={String(itensUnicosPagina)}
-              hint="Produtos exibidos"
-              emphasis="violet"
-            />
-            <MetricCard
-              title="Saldo (página)"
-              value={formatNumber(saldoPagina)}
-              hint={`${labsNaPagina} laboratório(s) | ${equipamentosNaPagina} equipamento(s)`}
-              emphasis="success"
-            />
-            <MetricCard
-              title="Saldo zero (página)"
-              value={String(saldoZeroNaPagina)}
-              hint="Itens sem produto disponível"
-              emphasis="warning"
-            />
-          </section>
-
-          <Card className="p-5 sm:p-6">
+            <Card className="p-4 sm:p-5">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
                 Resultado da consulta
@@ -555,13 +630,14 @@ export default async function EstoqueConsultaPage({
                   const labNome = row.estoque?.laboratorio?.nome_lab ?? "Sem laboratório";
                   const idLabRow = row.estoque?.id_lab ?? 0;
                   const isEquipamento = tipoControle === "A";
+                  const detailHref = `/dashboard/estoque/item/${row.id_item}?from=${encodeURIComponent(returnTo)}`;
                   const canManageCatalog =
                     session.tecnico.is_admin || row.item.id_tec_criador === session.tecnico.id_tec;
 
                   return (
                     <article
                       key={`${row.id_item}-${idLabRow || "none"}`}
-                      className={`rounded-[var(--radius-xl)] border p-4 shadow-sm ${tipo.panelClass}`}
+                      className={`rounded-[var(--radius-xl)] border p-3 shadow-sm ${tipo.panelClass}`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
@@ -588,25 +664,34 @@ export default async function EstoqueConsultaPage({
                           </p>
                         </div>
 
-                        <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-2 text-right">
-                          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-muted)]">
-                            Saldo
-                          </p>
-                          {isEquipamento ? (
-                            <p className="text-xs font-semibold text-[color:var(--tone-info-fg)]">
-                              {formatNumber(quantidade)} (patrimonial)
+                        <div className="flex flex-col items-end gap-2">
+                          <Link
+                            href={detailHref}
+                            className="inline-flex items-center gap-1 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1 text-xs font-medium text-[color:var(--color-fg)] transition hover:border-[color:var(--color-fg)]"
+                          >
+                            <Icons.eye aria-hidden="true" className="h-3.5 w-3.5" />
+                            Ver informações
+                          </Link>
+                          <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-2 text-right">
+                            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[color:var(--color-muted)]">
+                              Saldo
                             </p>
-                          ) : (
-                            <p
-                              className={
-                                quantidade > 0
-                                  ? "text-sm font-semibold text-[color:var(--tone-success-fg)]"
-                                  : "text-sm font-semibold text-[color:var(--tone-danger-fg)]"
-                              }
-                            >
-                              {formatNumber(quantidade)}
-                            </p>
-                          )}
+                            {isEquipamento ? (
+                              <p className="text-xs font-semibold text-[color:var(--tone-info-fg)]">
+                                {formatNumber(quantidade)} (patrimonial)
+                              </p>
+                            ) : (
+                              <p
+                                className={
+                                  quantidade > 0
+                                    ? "text-sm font-semibold text-[color:var(--tone-success-fg)]"
+                                    : "text-sm font-semibold text-[color:var(--tone-danger-fg)]"
+                                }
+                              >
+                                {formatNumber(quantidade)}
+                              </p>
+                            )}
+                          </div>
                         </div>
                       </div>
 
@@ -794,9 +879,26 @@ export default async function EstoqueConsultaPage({
                 Nenhum registro encontrado para os filtros atuais.
               </p>
             )}
+            </Card>
+          </>
+        ) : (
+          <Card className="border-dashed p-8 text-center">
+            <div className="mx-auto flex max-w-xl flex-col items-center gap-3">
+              <span className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)]">
+                <Icons.search aria-hidden="true" className="h-5 w-5" />
+              </span>
+              <h3 className="text-base font-semibold text-[color:var(--color-fg)]">
+                Digite um nome para iniciar a consulta
+              </h3>
+              <p className="text-sm text-[color:var(--color-muted)]">
+                A lista de itens aparece apenas após busca. Se preferir, use o botão com ícone
+                de olho para mostrar todo o estoque.
+              </p>
+            </div>
           </Card>
-        </div>
+        )}
       </div>
     </div>
   );
 }
+
