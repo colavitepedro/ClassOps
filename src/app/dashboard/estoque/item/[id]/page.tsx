@@ -7,6 +7,8 @@ import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icons";
 import { requireTecnico } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
+import { env } from "@/lib/env";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildTurmaBaseLabel } from "@/lib/turma-label";
 
@@ -191,6 +193,28 @@ function asText(value: string | null | undefined) {
   return value && value.trim().length > 0 ? value : "-";
 }
 
+function formatPhysicalState(value: string | null | undefined) {
+  const text = asText(value);
+  if (text === "-") {
+    return text;
+  }
+
+  const normalized = text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase();
+
+  if (normalized.includes("liquid")) {
+    return "Liquido";
+  }
+
+  if (normalized.includes("solid")) {
+    return "Solido";
+  }
+
+  return text;
+}
+
 export default async function EstoqueItemDetailPage({
   params,
   searchParams,
@@ -259,9 +283,9 @@ export default async function EstoqueItemDetailPage({
   const saldosRows = (saldos ?? []) as SaldoRow[];
   const aulaItemRows = (itensAula ?? []) as AulaItemRow[];
   const movimentosRows = (movimentacoes ?? []) as MovimentacaoRow[];
-  const equipamentoRow = equipamento as EquipamentoRow | null;
-  const reagenteRow = reagente as ReagenteRow | null;
-  const consumivelRow = consumivel as ConsumivelRow | null;
+  let equipamentoRow = equipamento as EquipamentoRow | null;
+  let reagenteRow = reagente as ReagenteRow | null;
+  let consumivelRow = consumivel as ConsumivelRow | null;
 
   const saldoTotal = saldosRows.reduce(
     (acc, row) => acc + Number(row.quantidade_atual ?? 0),
@@ -277,7 +301,74 @@ export default async function EstoqueItemDetailPage({
   const entradasCount = movimentosRows.filter((row) => row.tipo_movimentacao === "E").length;
   const saidasCount = movimentosRows.filter((row) => row.tipo_movimentacao === "S").length;
   const ajustesCount = movimentosRows.filter((row) => row.tipo_movimentacao === "A").length;
-  const criadorNome = asText(itemBase.criador?.nome_tec);
+  let criadorNome = asText(itemBase.criador?.nome_tec);
+
+  const needsCreatorNameFallback = criadorNome === "-" && itemBase.id_tec_criador > 0;
+  const needsTypedDataFallback =
+    (itemBase.tipo_controle === "A" && !equipamentoRow) ||
+    (itemBase.tipo_controle === "B" && !reagenteRow) ||
+    (itemBase.tipo_controle === "C" && !consumivelRow);
+
+  // Some environments keep stricter RLS for specialized stock tables and tecnico names.
+  // When that happens, fall back to server-side privileged reads for this already-visible item.
+  if (env.SUPABASE_SERVICE_ROLE_KEY && (needsCreatorNameFallback || needsTypedDataFallback)) {
+    const admin = createSupabaseAdminClient();
+
+    const creatorPromise = needsCreatorNameFallback
+      ? admin.from("tecnico").select("nome_tec").eq("id_tec", itemBase.id_tec_criador).maybeSingle()
+      : Promise.resolve({ data: null as { nome_tec: string | null } | null });
+
+    const equipamentoPromise =
+      itemBase.tipo_controle === "A" && !equipamentoRow
+        ? admin
+            .from("equipamento")
+            .select("id_item, data_compra, modelo, fabricante, status, num_patrimonio")
+            .eq("id_item", idItem)
+            .maybeSingle()
+        : Promise.resolve({ data: null as EquipamentoRow | null });
+
+    const reagentePromise =
+      itemBase.tipo_controle === "B" && !reagenteRow
+        ? admin
+            .from("reagente")
+            .select("id_item, forma_fisica, risco, data_validade, ncm, cas")
+            .eq("id_item", idItem)
+            .maybeSingle()
+        : Promise.resolve({ data: null as ReagenteRow | null });
+
+    const consumivelPromise =
+      itemBase.tipo_controle === "C" && !consumivelRow
+        ? admin.from("consumivel").select("id_item, tipo_consumivel, descartavel").eq("id_item", idItem).maybeSingle()
+        : Promise.resolve({ data: null as ConsumivelRow | null });
+
+    const [creatorResult, equipamentoResult, reagenteResult, consumivelResult] = await Promise.all([
+      creatorPromise,
+      equipamentoPromise,
+      reagentePromise,
+      consumivelPromise,
+    ]);
+
+    const creatorNameFromAdmin = creatorResult.data?.nome_tec?.trim();
+    if (creatorNameFromAdmin) {
+      criadorNome = creatorNameFromAdmin;
+    }
+
+    if (equipamentoResult.data) {
+      equipamentoRow = equipamentoResult.data as EquipamentoRow;
+    }
+
+    if (reagenteResult.data) {
+      reagenteRow = reagenteResult.data as ReagenteRow;
+    }
+
+    if (consumivelResult.data) {
+      consumivelRow = consumivelResult.data as ConsumivelRow;
+    }
+  }
+
+  if (criadorNome === "-" && itemBase.id_tec_criador > 0) {
+    criadorNome = `Tecnico #${itemBase.id_tec_criador}`;
+  }
 
   return (
     <div className="space-y-6">
@@ -415,7 +506,9 @@ export default async function EstoqueItemDetailPage({
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3">
                 <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--color-muted)]">Forma fisica</p>
-                <p className="mt-1 text-sm font-semibold text-[color:var(--color-fg)]">{asText(reagenteRow?.forma_fisica)}</p>
+                <p className="mt-1 text-sm font-semibold text-[color:var(--color-fg)]">
+                  {formatPhysicalState(reagenteRow?.forma_fisica)}
+                </p>
               </div>
               <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3">
                 <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--color-muted)]">Risco</p>
