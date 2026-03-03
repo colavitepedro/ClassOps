@@ -298,24 +298,38 @@ export type Database = {
       }
       item_estoque: {
         Row: {
+          id_tec_criador: number
           id_item: number
           nome_item: string
+          observacoes: string | null
           tipo_controle: Database["public"]["Enums"]["tipo_controle_enum"]
           unidade_medida: string
         }
         Insert: {
+          id_tec_criador?: number
           id_item?: number
           nome_item: string
+          observacoes?: string | null
           tipo_controle: Database["public"]["Enums"]["tipo_controle_enum"]
           unidade_medida: string
         }
         Update: {
+          id_tec_criador?: number
           id_item?: number
           nome_item?: string
+          observacoes?: string | null
           tipo_controle?: Database["public"]["Enums"]["tipo_controle_enum"]
           unidade_medida?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "item_estoque_id_tec_criador_fkey"
+            columns: ["id_tec_criador"]
+            isOneToOne: false
+            referencedRelation: "tecnico"
+            referencedColumns: ["id_tec"]
+          },
+        ]
       }
       lab_email: {
         Row: {
