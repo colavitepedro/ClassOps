@@ -151,7 +151,7 @@ function itemTypeTag(tipo: TipoControle) {
   }
 
   return {
-    label: "Consumivel",
+    label: "Consumível",
     className:
       "border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] text-[color:var(--tone-success-fg)]",
   };
@@ -168,7 +168,7 @@ function movementTag(tipo: TipoMovimentacao, direcao: string | null) {
 
   if (tipo === "S") {
     return {
-      label: "Saida",
+      label: "Saída",
       className:
         "border-[color:var(--tone-danger-border)] bg-[color:var(--tone-danger-bg)] text-[color:var(--tone-danger-fg)]",
     };
@@ -183,7 +183,7 @@ function movementTag(tipo: TipoMovimentacao, direcao: string | null) {
 
 function formatAulaLabel(aula: AulaMov | null) {
   if (!aula?.turma) {
-    return "Sem vinculo";
+    return "Sem vínculo";
   }
 
   return buildTurmaBaseLabel(aula.turma);
@@ -205,11 +205,11 @@ function formatPhysicalState(value: string | null | undefined) {
     .toLowerCase();
 
   if (normalized.includes("liquid")) {
-    return "Liquido";
+    return "Líquido";
   }
 
   if (normalized.includes("solid")) {
-    return "Solido";
+    return "Sólido";
   }
 
   return text;
@@ -367,7 +367,7 @@ export default async function EstoqueItemDetailPage({
   }
 
   if (criadorNome === "-" && itemBase.id_tec_criador > 0) {
-    criadorNome = `Tecnico #${itemBase.id_tec_criador}`;
+    criadorNome = `Técnico #${itemBase.id_tec_criador}`;
   }
 
   return (
@@ -429,12 +429,12 @@ export default async function EstoqueItemDetailPage({
 
         <Card className="p-4">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-            Entradas / Saidas
+            Entradas / Saídas
           </p>
           <p className="mt-2 text-xl font-semibold text-[color:var(--color-fg)]">
             {entradasCount} / {saidasCount}
           </p>
-          <p className="mt-1 text-xs text-[color:var(--color-muted)]">Ultimas movimentacoes</p>
+          <p className="mt-1 text-xs text-[color:var(--color-muted)]">Últimas movimentações</p>
         </Card>
 
         <Card className="p-4">
@@ -442,7 +442,7 @@ export default async function EstoqueItemDetailPage({
             Ajustes
           </p>
           <p className="mt-2 text-xl font-semibold text-[color:var(--color-fg)]">{ajustesCount}</p>
-          <p className="mt-1 text-xs text-[color:var(--color-muted)]">Registros de correcao de saldo</p>
+          <p className="mt-1 text-xs text-[color:var(--color-muted)]">Registros de correção de saldo</p>
         </Card>
       </section>
 
@@ -474,11 +474,11 @@ export default async function EstoqueItemDetailPage({
         </Card>
 
         <Card className="p-5 sm:p-6">
-          <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Dados especificos do tipo</h2>
+          <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Dados específicos do tipo</h2>
           {itemBase.tipo_controle === "A" ? (
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 sm:col-span-2">
-                <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--color-muted)]">Numero patrimonio</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--color-muted)]">Número patrimônio</p>
                 <p className="mt-1 text-sm font-semibold text-[color:var(--color-fg)]">{asText(equipamentoRow?.num_patrimonio)}</p>
               </div>
               <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3">
@@ -505,7 +505,7 @@ export default async function EstoqueItemDetailPage({
           {itemBase.tipo_controle === "B" ? (
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--color-muted)]">Forma fisica</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--color-muted)]">Forma física</p>
                 <p className="mt-1 text-sm font-semibold text-[color:var(--color-fg)]">
                   {formatPhysicalState(reagenteRow?.forma_fisica)}
                 </p>
@@ -534,13 +534,13 @@ export default async function EstoqueItemDetailPage({
           {itemBase.tipo_controle === "C" ? (
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
               <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--color-muted)]">Tipo consumivel</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--color-muted)]">Tipo consumível</p>
                 <p className="mt-1 text-sm font-semibold text-[color:var(--color-fg)]">{asText(consumivelRow?.tipo_consumivel)}</p>
               </div>
               <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3">
-                <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--color-muted)]">Descartavel</p>
+                <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--color-muted)]">Descartável</p>
                 <p className="mt-1 text-sm font-semibold text-[color:var(--color-fg)]">
-                  {consumivelRow ? (consumivelRow.descartavel ? "Sim" : "Nao") : "-"}
+                  {consumivelRow ? (consumivelRow.descartavel ? "Sim" : "Não") : "-"}
                 </p>
               </div>
             </div>
@@ -551,7 +551,7 @@ export default async function EstoqueItemDetailPage({
       <section className="grid gap-6 xl:grid-cols-[1fr_1.15fr]">
         <Card className="p-5 sm:p-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Saldo por laboratorio</h2>
+            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Saldo por laboratório</h2>
             <span className="text-sm text-[color:var(--color-muted)]">{saldosRows.length} registro(s)</span>
           </div>
 
@@ -560,7 +560,7 @@ export default async function EstoqueItemDetailPage({
               <table className="min-w-full text-sm">
                 <thead>
                   <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
-                    <th className="px-2 py-2 font-medium">Laboratorio</th>
+                    <th className="px-2 py-2 font-medium">Laboratório</th>
                     <th className="px-2 py-2 font-medium">Quantidade</th>
                   </tr>
                 </thead>
@@ -586,7 +586,7 @@ export default async function EstoqueItemDetailPage({
 
         <Card className="p-5 sm:p-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Ultimas movimentacoes</h2>
+            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">Últimas movimentações</h2>
             <span className="text-sm text-[color:var(--color-muted)]">{movimentosRows.length} registro(s)</span>
           </div>
 
@@ -600,7 +600,7 @@ export default async function EstoqueItemDetailPage({
                     <th className="px-2 py-2 font-medium">Mov.</th>
                     <th className="px-2 py-2 font-medium">Qtd.</th>
                     <th className="px-2 py-2 font-medium">Aula</th>
-                    <th className="px-2 py-2 font-medium">Tecnico</th>
+                    <th className="px-2 py-2 font-medium">Técnico</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -628,7 +628,7 @@ export default async function EstoqueItemDetailPage({
                               {formatAulaLabel(mov.aula)}
                             </span>
                           ) : (
-                            <span className="text-xs text-[color:var(--color-muted)]">Sem vinculo</span>
+                            <span className="text-xs text-[color:var(--color-muted)]">Sem vínculo</span>
                           )}
                         </td>
                         <td className="px-2 py-3">{mov.tecnico?.nome_tec ?? "-"}</td>
@@ -639,7 +639,7 @@ export default async function EstoqueItemDetailPage({
               </table>
             </div>
           ) : (
-            <p className="mt-4 text-sm text-[color:var(--color-muted)]">Sem movimentacoes para este item.</p>
+            <p className="mt-4 text-sm text-[color:var(--color-muted)]">Sem movimentações para este item.</p>
           )}
         </Card>
       </section>
