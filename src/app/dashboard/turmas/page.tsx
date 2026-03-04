@@ -22,32 +22,103 @@ interface TurmasPageProps {
   searchParams: SearchParams;
 }
 
+interface TurmaListRow {
+  id_turma: number;
+  codigo_turma: string;
+  ano: number;
+  semestre_letivo: number;
+  turno: string | null;
+  cor_hex: string;
+  curso: { nome: string | null } | null;
+  disciplina: { nome: string | null } | null;
+  turma_professor:
+    | Array<{ id_prof: number; papel: string | null; professor: { nome: string | null } | null }>
+    | null;
+}
+
+function isMissingTurmaColorColumnError(message: string | undefined) {
+  return (message ?? "").toLowerCase().includes("cor_hex");
+}
+
+async function fetchTurmasWithColor(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+) {
+  const selectWithColor =
+    "id_turma, codigo_turma, ano, semestre_letivo, turno, cor_hex, curso:id_curso(nome), disciplina:id_disciplina(nome), turma_professor(id_prof, papel, professor:id_prof(nome))";
+  const withColor = await supabase
+    .from("turma")
+    .select(selectWithColor)
+    .order("id_turma", { ascending: false });
+
+  if (!withColor.error) {
+    return {
+      turmas: (withColor.data ?? []) as TurmaListRow[],
+      warning: null as string | null,
+      error: null as string | null,
+    };
+  }
+
+  if (!isMissingTurmaColorColumnError(withColor.error.message)) {
+    return {
+      turmas: [] as TurmaListRow[],
+      warning: null as string | null,
+      error: withColor.error.message,
+    };
+  }
+
+  const selectFallback =
+    "id_turma, codigo_turma, ano, semestre_letivo, turno, curso:id_curso(nome), disciplina:id_disciplina(nome), turma_professor(id_prof, papel, professor:id_prof(nome))";
+  const fallback = await supabase
+    .from("turma")
+    .select(selectFallback)
+    .order("id_turma", { ascending: false });
+
+  if (fallback.error) {
+    return {
+      turmas: [] as TurmaListRow[],
+      warning: null as string | null,
+      error: fallback.error.message,
+    };
+  }
+
+  const turmas = (fallback.data ?? []).map((turma) => ({
+    ...turma,
+    cor_hex: "#111111",
+  })) as TurmaListRow[];
+
+  return {
+    turmas,
+    warning:
+      "Cor da turma indisponivel no schema atual. Aplicando cor padrao ate rodar as migrations pendentes.",
+    error: null as string | null,
+  };
+}
+
 export default async function TurmasPage({ searchParams }: TurmasPageProps) {
   await requireTecnico();
   const params = await searchParams;
   const supabase = await createSupabaseServerClient();
   const query = String(params.q ?? "").trim().toLowerCase();
 
-  const [{ data: turmas }, { data: cursos }, { data: disciplinas }, { data: professores }] =
+  const [turmasResponse, { data: cursos }, { data: disciplinas }, { data: professores }] =
     await Promise.all([
-      supabase
-        .from("turma")
-        .select(
-          "id_turma, codigo_turma, ano, semestre_letivo, turno, curso:id_curso(nome), disciplina:id_disciplina(nome), turma_professor(id_prof, papel, professor:id_prof(nome))",
-        )
-        .order("id_turma", { ascending: false }),
+      fetchTurmasWithColor(supabase),
       supabase.from("curso").select("id_curso, nome").order("nome"),
       supabase.from("disciplina").select("id_disciplina, nome").order("nome"),
       supabase.from("professor").select("id_prof, nome").order("nome"),
     ]);
+  const turmas = turmasResponse.turmas;
+  const mergedMessage = [params.message, turmasResponse.warning].filter(Boolean).join(" ");
+  const mergedError = params.error ?? turmasResponse.error ?? undefined;
 
-  const filteredTurmas = (turmas ?? []).filter((turma) => {
+  const filteredTurmas = turmas.filter((turma) => {
     if (!query) {
       return true;
     }
 
     const professor = turma.turma_professor?.[0]?.professor?.nome ?? "";
-    const haystack = `${turma.codigo_turma ?? ""} ${turma.ano ?? ""} ${turma.semestre_letivo ?? ""} ${turma.turno ?? ""} ${turma.curso?.nome ?? ""} ${turma.disciplina?.nome ?? ""} ${professor}`.toLowerCase();
+    const haystack =
+      `${turma.codigo_turma ?? ""} ${turma.ano ?? ""} ${turma.semestre_letivo ?? ""} ${turma.turno ?? ""} ${turma.curso?.nome ?? ""} ${turma.disciplina?.nome ?? ""} ${professor} ${turma.cor_hex ?? ""}`.toLowerCase();
     return haystack.includes(query);
   });
 
@@ -55,9 +126,9 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
     <div className="space-y-6">
       <CrudPageHeader
         title="Turmas"
-        description="Cadastre turmas com disciplina, curso e professor responsável."
+        description="Cadastre turmas com disciplina, curso, professor e cor padrao da agenda."
       />
-      <FeedbackBanner error={params.error} message={params.message} />
+      <FeedbackBanner error={mergedError} message={mergedMessage || undefined} />
 
       <div className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
         <Card className="p-5 sm:p-6">
@@ -125,6 +196,26 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
                 placeholder="Turno"
               />
             </div>
+            <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3">
+              <label
+                htmlFor="nova-turma-cor"
+                className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--color-muted)]"
+              >
+                Cor da turma
+              </label>
+              <div className="mt-2 flex items-center gap-3">
+                <input
+                  id="nova-turma-cor"
+                  type="color"
+                  name="cor_hex"
+                  defaultValue="#111111"
+                  className="h-10 w-14 cursor-pointer rounded-md border border-[color:var(--color-border)] bg-transparent"
+                />
+                <p className="text-xs text-[color:var(--color-muted)]">
+                  Todas as aulas desta turma usarão essa cor na agenda.
+                </p>
+              </div>
+            </div>
             <Button type="submit" className="w-full">
               <Icons.plus aria-hidden="true" className="h-5 w-5" />
               Cadastrar turma
@@ -181,6 +272,16 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
                       <p className="mt-1 text-xs text-[color:var(--color-muted)]">
                         Professor: {professor}
                       </p>
+                      <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-2 py-1">
+                        <span
+                          className="h-3 w-3 rounded-full border border-black/10"
+                          style={{ backgroundColor: turma.cor_hex ?? "#111111" }}
+                          aria-hidden="true"
+                        />
+                        <span className="text-xs font-medium text-[color:var(--color-muted)]">
+                          {turma.cor_hex ?? "#111111"}
+                        </span>
+                      </div>
 
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Link
@@ -193,7 +294,7 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
                         <ConfirmActionForm
                           action={deleteTurma}
                           confirmTitle="Excluir turma?"
-                          confirmDescription="Confirme para excluir a turma. A exclusão pode falhar se houver aulas vinculadas."
+                          confirmDescription="Confirme para excluir a turma. A exclusao pode falhar se houver aulas vinculadas."
                           confirmLabel="Excluir"
                           cancelLabel="Cancelar"
                           tone="danger"
@@ -218,7 +319,8 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
                       <th className="px-2 py-2 font-medium">Curso</th>
                       <th className="px-2 py-2 font-medium">Disciplina</th>
                       <th className="px-2 py-2 font-medium">Professor</th>
-                      <th className="px-2 py-2 font-medium">Ações</th>
+                      <th className="px-2 py-2 font-medium">Cor</th>
+                      <th className="px-2 py-2 font-medium">Acoes</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -237,6 +339,17 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
                           <td className="px-2 py-3">{turma.disciplina?.nome ?? "-"}</td>
                           <td className="px-2 py-3">{professor}</td>
                           <td className="px-2 py-3">
+                            <div className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-2 py-1">
+                              <span
+                                className="h-3 w-3 rounded-full border border-black/10"
+                                style={{ backgroundColor: turma.cor_hex ?? "#111111" }}
+                              />
+                              <span className="text-xs font-medium text-[color:var(--color-muted)]">
+                                {turma.cor_hex ?? "#111111"}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-2 py-3">
                             <div className="flex flex-wrap items-center gap-2">
                               <Link
                                 href={`/dashboard/turmas/${turma.id_turma}`}
@@ -248,7 +361,7 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
                               <ConfirmActionForm
                                 action={deleteTurma}
                                 confirmTitle="Excluir turma?"
-                                confirmDescription="Confirme para excluir a turma. A exclusão pode falhar se houver aulas vinculadas."
+                                confirmDescription="Confirme para excluir a turma. A exclusao pode falhar se houver aulas vinculadas."
                                 confirmLabel="Excluir"
                                 cancelLabel="Cancelar"
                                 tone="danger"
@@ -278,3 +391,4 @@ export default async function TurmasPage({ searchParams }: TurmasPageProps) {
     </div>
   );
 }
+

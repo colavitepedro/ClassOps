@@ -4,7 +4,6 @@ import { revalidatePath } from "next/cache";
 
 import { requireTecnico } from "@/lib/auth";
 import {
-  asHexColor,
   asNonEmptyString,
   asOptionalString,
   asPositiveInt,
@@ -41,6 +40,51 @@ function isMissingColorColumnError(message: string | undefined) {
   return (message ?? "").toLowerCase().includes("cor_hex");
 }
 
+function normalizeHexColor(value: string | null | undefined, fallback = "#111111") {
+  const parsed = String(value ?? "").trim().toUpperCase();
+  return /^#[0-9A-F]{6}$/.test(parsed) ? parsed : fallback;
+}
+
+async function resolveTurmaColor(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  idTurma: number,
+) {
+  const turmaColor = await supabase
+    .from("turma")
+    .select("cor_hex")
+    .eq("id_turma", idTurma)
+    .maybeSingle();
+
+  if (!turmaColor.error) {
+    return {
+      corHex: normalizeHexColor(turmaColor.data?.cor_hex),
+      warning: null as string | null,
+    };
+  }
+
+  if (!isMissingColorColumnError(turmaColor.error.message)) {
+    throw new Error(turmaColor.error.message);
+  }
+
+  const fallbackFromAula = await supabase
+    .from("aula")
+    .select("cor_hex")
+    .eq("id_turma", idTurma)
+    .order("id_aula", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (fallbackFromAula.error && !isMissingColorColumnError(fallbackFromAula.error.message)) {
+    throw new Error(fallbackFromAula.error.message);
+  }
+
+  return {
+    corHex: normalizeHexColor(fallbackFromAula.data?.cor_hex),
+    warning:
+      "A coluna de cor da turma ainda não está no cache do Supabase. Usando fallback de cor até aplicar as migrations pendentes.",
+  };
+}
+
 function resolveCreatePath(formData: FormData) {
   const raw = asOptionalString(formData.get("return_to"));
   if (!raw || !raw.startsWith("/dashboard/aulas")) {
@@ -56,16 +100,7 @@ export async function createAula(formData: FormData) {
   let idTurma: number | null = null;
   let idLab: number | null = null;
   let corHex = "#111111";
-
-  try {
-    corHex = asHexColor(formData.get("cor_hex"), "cor da aula");
-  } catch (error) {
-    redirectWithFeedback(
-      createPath,
-      "error",
-      error instanceof Error ? error.message : "Dados da aula inválidos.",
-    );
-  }
+  const warnings: string[] = [];
 
   const dataAula = asNonEmptyString(formData.get("data_aula"));
   const inicioAula = asNonEmptyString(formData.get("inicio_aula"));
@@ -110,6 +145,20 @@ export async function createAula(formData: FormData) {
     redirectWithFeedback(createPath, "error", "Informe turma e laboratório.");
   }
 
+  try {
+    const turmaColor = await resolveTurmaColor(supabase, idTurma);
+    corHex = turmaColor.corHex;
+    if (turmaColor.warning) {
+      warnings.push(turmaColor.warning);
+    }
+  } catch (error) {
+    redirectWithFeedback(
+      createPath,
+      "error",
+      error instanceof Error ? error.message : "Não foi possível identificar a cor da turma.",
+    );
+  }
+
   const payloadWithColor = {
     id_turma: idTurma,
     id_lab: idLab,
@@ -129,13 +178,13 @@ export async function createAula(formData: FormData) {
   };
 
   let { error } = await supabase.from("aula").insert(payloadWithColor);
-  let warningMessage: string | null = null;
 
   if (error && isMissingColorColumnError(error.message)) {
     const fallback = await supabase.from("aula").insert(payloadWithoutColor);
     error = fallback.error;
-    warningMessage =
-      "Aula criada sem cor porque a coluna cor_hex ainda não está no cache do Supabase. Aplique as migrations pendentes.";
+    warnings.push(
+      "Aula criada sem cor porque a coluna cor_hex ainda não está no cache do Supabase. Aplique as migrations pendentes.",
+    );
   }
 
   if (error) {
@@ -147,7 +196,7 @@ export async function createAula(formData: FormData) {
   redirectWithFeedback(
     `${listPath}?mes=${targetMonth}`,
     "message",
-    warningMessage ?? "Aula cadastrada com sucesso.",
+    warnings.length ? `Aula cadastrada com sucesso. ${warnings.join(" ")}` : "Aula cadastrada com sucesso.",
   );
 }
 
@@ -158,10 +207,10 @@ export async function updateAula(formData: FormData) {
   let idTurma: number | null = null;
   let idLab: number | null = null;
   let corHex = "#111111";
+  const warnings: string[] = [];
 
   try {
     idAula = asPositiveInt(formData.get("id_aula"), "aula");
-    corHex = asHexColor(formData.get("cor_hex"), "cor da aula");
   } catch (error) {
     redirectWithFeedback(
       listPath,
@@ -214,6 +263,20 @@ export async function updateAula(formData: FormData) {
     redirectWithFeedback(editPath, "error", "Informe turma e laboratório.");
   }
 
+  try {
+    const turmaColor = await resolveTurmaColor(supabase, idTurma);
+    corHex = turmaColor.corHex;
+    if (turmaColor.warning) {
+      warnings.push(turmaColor.warning);
+    }
+  } catch (error) {
+    redirectWithFeedback(
+      editPath,
+      "error",
+      error instanceof Error ? error.message : "Não foi possível identificar a cor da turma.",
+    );
+  }
+
   const payloadWithColor = {
     id_turma: idTurma,
     id_lab: idLab,
@@ -236,7 +299,6 @@ export async function updateAula(formData: FormData) {
     .from("aula")
     .update(payloadWithColor)
     .eq("id_aula", idAula);
-  let warningMessage: string | null = null;
 
   if (error && isMissingColorColumnError(error.message)) {
     const fallback = await supabase
@@ -244,8 +306,9 @@ export async function updateAula(formData: FormData) {
       .update(payloadWithoutColor)
       .eq("id_aula", idAula);
     error = fallback.error;
-    warningMessage =
-      "Aula atualizada sem cor porque a coluna cor_hex ainda não está no cache do Supabase. Aplique as migrations pendentes.";
+    warnings.push(
+      "Aula atualizada sem cor porque a coluna cor_hex ainda não está no cache do Supabase. Aplique as migrations pendentes.",
+    );
   }
 
   if (error) {
@@ -257,7 +320,7 @@ export async function updateAula(formData: FormData) {
   redirectWithFeedback(
     `${listPath}?mes=${targetMonth}`,
     "message",
-    warningMessage ?? "Aula atualizada com sucesso.",
+    warnings.length ? `Aula atualizada com sucesso. ${warnings.join(" ")}` : "Aula atualizada com sucesso.",
   );
 }
 

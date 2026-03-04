@@ -91,7 +91,7 @@ export default async function NewAulaPage({ searchParams }: NewAulaPageProps) {
     <div className="space-y-6">
       <CrudPageHeader
         title="Cadastrar aula"
-        description="Tela dedicada ao cadastro. A agenda principal permanece focada na visualização e na edição rápida."
+        description="Tela dedicada ao cadastro. A cor da aula e herdada automaticamente da turma selecionada."
         backHref={backHref}
         backLabel="Voltar para agenda"
       />
@@ -110,10 +110,13 @@ export default async function NewAulaPage({ searchParams }: NewAulaPageProps) {
             )}
             required
           />
+          <p className="px-1 text-xs text-[color:var(--color-muted)]">
+            A cor exibida na agenda vem da turma escolhida.
+          </p>
 
           <FkAutocomplete
             name="lab_search"
-            placeholder="Digite o laboratório (nome ou #ID)"
+            placeholder="Digite o laboratorio (nome ou #ID)"
             options={(laboratorios ?? []).map((lab) => `${lab.nome_lab} | #${lab.id_lab}`)}
             required
           />
@@ -125,31 +128,10 @@ export default async function NewAulaPage({ searchParams }: NewAulaPageProps) {
             <Input type="time" name="fim_aula" required />
           </div>
 
-          <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3">
-            <label
-              htmlFor="nova-aula-cor"
-              className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--color-muted)]"
-            >
-              Cor da aula
-            </label>
-            <div className="mt-2 flex items-center gap-3">
-              <input
-                id="nova-aula-cor"
-                type="color"
-                name="cor_hex"
-                defaultValue="#111111"
-                className="h-10 w-14 cursor-pointer rounded-md border border-[color:var(--color-border)] bg-transparent"
-              />
-              <p className="text-xs text-[color:var(--color-muted)]">
-                Essa cor será usada na agenda mensal.
-              </p>
-            </div>
-          </div>
-
           <textarea
             name="observacoes"
             className="min-h-28 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-            placeholder="Observações da aula (opcional)"
+            placeholder="Observacoes da aula (opcional)"
           />
 
           <Button

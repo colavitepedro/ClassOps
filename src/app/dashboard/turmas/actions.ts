@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireTecnico } from "@/lib/auth";
 import {
+  asHexColor,
   asOptionalString,
   asPositiveInt,
   redirectWithFeedback,
@@ -40,6 +41,10 @@ function parseProfessor(value: FormDataEntryValue | null) {
   }
 
   return parsed;
+}
+
+function isMissingColorColumnError(message: string | undefined) {
+  return (message ?? "").toLowerCase().includes("cor_hex");
 }
 
 async function syncProfessorTurma(
@@ -79,10 +84,12 @@ export async function createTurma(formData: FormData) {
   let idDisciplina: number | null = null;
   let ano = 0;
   let semestre = 0;
+  let corHex = "#111111";
 
   try {
     ano = asPositiveInt(formData.get("ano"), "ano");
     semestre = parseSemestre(formData.get("semestre_letivo"));
+    corHex = asHexColor(formData.get("cor_hex"), "cor da turma");
   } catch (error) {
     redirectWithFeedback(
       listPath,
@@ -138,18 +145,42 @@ export async function createTurma(formData: FormData) {
     redirectWithFeedback(listPath, "error", "Informe curso e disciplina.");
   }
 
-  const { data, error } = await supabase
+  const payloadWithColor = {
+    id_curso: idCurso,
+    id_disciplina: idDisciplina,
+    ano,
+    semestre_letivo: semestre,
+    turno,
+    codigo_turma: codigoTurma,
+    cor_hex: corHex,
+  };
+  const payloadWithoutColor = {
+    id_curso: idCurso,
+    id_disciplina: idDisciplina,
+    ano,
+    semestre_letivo: semestre,
+    turno,
+    codigo_turma: codigoTurma,
+  };
+
+  let { data, error } = await supabase
     .from("turma")
-    .insert({
-      id_curso: idCurso,
-      id_disciplina: idDisciplina,
-      ano,
-      semestre_letivo: semestre,
-      turno,
-      codigo_turma: codigoTurma,
-    })
+    .insert(payloadWithColor)
     .select("id_turma")
     .single();
+  let warningMessage: string | null = null;
+
+  if (error && isMissingColorColumnError(error.message)) {
+    const fallback = await supabase
+      .from("turma")
+      .insert(payloadWithoutColor)
+      .select("id_turma")
+      .single();
+    data = fallback.data;
+    error = fallback.error;
+    warningMessage =
+      "Turma cadastrada sem cor porque a coluna cor_hex ainda não está no cache do Supabase. Aplique as migrations pendentes.";
+  }
 
   if (error || !data) {
     redirectWithFeedback(listPath, "error", error?.message ?? "Falha ao criar turma.");
@@ -158,7 +189,7 @@ export async function createTurma(formData: FormData) {
   await syncProfessorTurma(data.id_turma, idProfessor, supabase, listPath);
 
   revalidate();
-  redirectWithFeedback(listPath, "message", "Turma cadastrada com sucesso.");
+  redirectWithFeedback(listPath, "message", warningMessage ?? "Turma cadastrada com sucesso.");
 }
 
 export async function updateTurma(formData: FormData) {
@@ -169,11 +200,13 @@ export async function updateTurma(formData: FormData) {
   let idDisciplina: number | null = null;
   let ano = 0;
   let semestre = 0;
+  let corHex = "#111111";
 
   try {
     idTurma = asPositiveInt(formData.get("id_turma"), "turma");
     ano = asPositiveInt(formData.get("ano"), "ano");
     semestre = parseSemestre(formData.get("semestre_letivo"));
+    corHex = asHexColor(formData.get("cor_hex"), "cor da turma");
   } catch (error) {
     redirectWithFeedback(
       listPath,
@@ -230,17 +263,39 @@ export async function updateTurma(formData: FormData) {
     redirectWithFeedback(editPath, "error", "Informe curso e disciplina.");
   }
 
-  const { error } = await supabase
+  const payloadWithColor = {
+    id_curso: idCurso,
+    id_disciplina: idDisciplina,
+    ano,
+    semestre_letivo: semestre,
+    turno,
+    codigo_turma: codigoTurma,
+    cor_hex: corHex,
+  };
+  const payloadWithoutColor = {
+    id_curso: idCurso,
+    id_disciplina: idDisciplina,
+    ano,
+    semestre_letivo: semestre,
+    turno,
+    codigo_turma: codigoTurma,
+  };
+
+  let { error } = await supabase
     .from("turma")
-    .update({
-      id_curso: idCurso,
-      id_disciplina: idDisciplina,
-      ano,
-      semestre_letivo: semestre,
-      turno,
-      codigo_turma: codigoTurma,
-    })
+    .update(payloadWithColor)
     .eq("id_turma", idTurma);
+  let warningMessage: string | null = null;
+
+  if (error && isMissingColorColumnError(error.message)) {
+    const fallback = await supabase
+      .from("turma")
+      .update(payloadWithoutColor)
+      .eq("id_turma", idTurma);
+    error = fallback.error;
+    warningMessage =
+      "Turma atualizada sem cor porque a coluna cor_hex ainda não está no cache do Supabase. Aplique as migrations pendentes.";
+  }
 
   if (error) {
     redirectWithFeedback(editPath, "error", error.message);
@@ -249,7 +304,7 @@ export async function updateTurma(formData: FormData) {
   await syncProfessorTurma(idTurma, idProfessor, supabase, editPath);
 
   revalidate();
-  redirectWithFeedback(listPath, "message", "Turma atualizada com sucesso.");
+  redirectWithFeedback(listPath, "message", warningMessage ?? "Turma atualizada com sucesso.");
 }
 
 export async function deleteTurma(formData: FormData) {

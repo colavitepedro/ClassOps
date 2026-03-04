@@ -25,6 +25,104 @@ interface AulaDetailsPageProps {
   searchParams: SearchParams;
 }
 
+interface AulaDetailRow {
+  id_aula: number;
+  data_aula: string;
+  inicio_aula: string;
+  fim_aula: string;
+  cor_hex: string | null;
+  observacoes: string | null;
+  turma: {
+    id_turma: number;
+    codigo_turma: string;
+    ano: number;
+    semestre_letivo: number;
+    turno: string | null;
+    cor_hex?: string | null;
+    curso?: { nome: string | null } | null;
+    disciplina?: { nome: string | null } | null;
+    turma_professor?: Array<{
+      papel?: string | null;
+      professor?: { nome: string | null; email?: string | null } | null;
+    }> | null;
+  } | null;
+  laboratorio: {
+    id_lab: number;
+    nome_lab: string;
+    local_lab: string | null;
+    ramal_lab: string | null;
+    tecnico?: { nome_tec: string | null } | null;
+  } | null;
+}
+
+function isMissingTurmaColorColumnError(message: string | undefined) {
+  return (message ?? "").toLowerCase().includes("cor_hex");
+}
+
+async function fetchAulaDetailsWithTurmaColor(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  idAula: number,
+) {
+  const selectWithTurmaColor =
+    "id_aula, data_aula, inicio_aula, fim_aula, cor_hex, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,cor_hex,curso:id_curso(nome),disciplina:id_disciplina(nome),turma_professor(papel,professor:id_prof(nome,email))), laboratorio:id_lab(id_lab,nome_lab,local_lab,ramal_lab,tecnico:id_tec_responsavel(nome_tec))";
+  const withColor = await supabase
+    .from("aula")
+    .select(selectWithTurmaColor)
+    .eq("id_aula", idAula)
+    .maybeSingle();
+
+  if (!withColor.error) {
+    return {
+      aula: (withColor.data ?? null) as AulaDetailRow | null,
+      warning: null as string | null,
+      error: null as string | null,
+    };
+  }
+
+  if (!isMissingTurmaColorColumnError(withColor.error.message)) {
+    return {
+      aula: null as AulaDetailRow | null,
+      warning: null as string | null,
+      error: withColor.error.message,
+    };
+  }
+
+  const selectFallback =
+    "id_aula, data_aula, inicio_aula, fim_aula, cor_hex, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,curso:id_curso(nome),disciplina:id_disciplina(nome),turma_professor(papel,professor:id_prof(nome,email))), laboratorio:id_lab(id_lab,nome_lab,local_lab,ramal_lab,tecnico:id_tec_responsavel(nome_tec))";
+  const fallback = await supabase
+    .from("aula")
+    .select(selectFallback)
+    .eq("id_aula", idAula)
+    .maybeSingle();
+
+  if (fallback.error) {
+    return {
+      aula: null as AulaDetailRow | null,
+      warning: null as string | null,
+      error: fallback.error.message,
+    };
+  }
+
+  const aula = fallback.data
+    ? ({
+        ...fallback.data,
+        turma: fallback.data.turma
+          ? {
+              ...fallback.data.turma,
+              cor_hex: fallback.data.cor_hex ?? "#111111",
+            }
+          : null,
+      } as AulaDetailRow)
+    : null;
+
+  return {
+    aula,
+    warning:
+      "Cor da turma indisponivel no schema atual. Aplicando fallback ate rodar as migrations pendentes.",
+    error: null as string | null,
+  };
+}
+
 function normalizeMonth(value: string | undefined) {
   if (value && /^\d{4}-\d{2}$/.test(value)) {
     return value;
@@ -113,14 +211,8 @@ export default async function AulaDetailsPage({ params, searchParams }: AulaDeta
   const idAula = parseRouteId(resolvedParams.id);
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: aula }, { data: itens }, { data: movimentacoes }] = await Promise.all([
-    supabase
-      .from("aula")
-      .select(
-        "id_aula, data_aula, inicio_aula, fim_aula, cor_hex, observacoes, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,curso:id_curso(nome),disciplina:id_disciplina(nome),turma_professor(papel,professor:id_prof(nome,email))), laboratorio:id_lab(id_lab,nome_lab,local_lab,ramal_lab,tecnico:id_tec_responsavel(nome_tec))",
-      )
-      .eq("id_aula", idAula)
-      .maybeSingle(),
+  const [aulaResponse, { data: itens }, { data: movimentacoes }] = await Promise.all([
+    fetchAulaDetailsWithTurmaColor(supabase, idAula),
     supabase
       .from("aula_item")
       .select("id_item, qtd_planejada, qtd_usada, item:id_item(nome_item, unidade_medida, tipo_controle)")
@@ -135,6 +227,7 @@ export default async function AulaDetailsPage({ params, searchParams }: AulaDeta
       .order("data_movimentacao", { ascending: false })
       .limit(20),
   ]);
+  const aula = aulaResponse.aula;
 
   if (!aula) {
     notFound();
@@ -153,6 +246,7 @@ export default async function AulaDetailsPage({ params, searchParams }: AulaDeta
   const cursoNome = turma?.curso?.nome ?? "Sem curso";
   const professorNome = turma?.turma_professor?.[0]?.professor?.nome ?? "Sem professor";
   const professorEmail = turma?.turma_professor?.[0]?.professor?.email ?? null;
+  const aulaCor = turma?.cor_hex ?? aula.cor_hex ?? "#111111";
   const tecnicoNome = laboratorio?.tecnico?.nome_tec ?? "Não definido";
 
   const totalPlanejado = (itens ?? []).reduce(
@@ -160,6 +254,8 @@ export default async function AulaDetailsPage({ params, searchParams }: AulaDeta
     0,
   );
   const totalUsado = (itens ?? []).reduce((acc, row) => acc + Number(row.qtd_usada ?? 0), 0);
+  const mergedMessage = [resolvedSearch.message, aulaResponse.warning].filter(Boolean).join(" ");
+  const mergedError = resolvedSearch.error ?? aulaResponse.error ?? undefined;
 
   return (
     <div className="space-y-6">
@@ -180,9 +276,9 @@ export default async function AulaDetailsPage({ params, searchParams }: AulaDeta
               <span className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-1 text-xs font-semibold text-[color:var(--color-muted)]">
                 <span
                   className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: aula.cor_hex ?? "#111111" }}
+                  style={{ backgroundColor: aulaCor }}
                 />
-                {aula.cor_hex ?? "#111111"}
+                {aulaCor}
               </span>
             </div>
             <p className="text-sm text-[color:var(--color-muted)]">
@@ -221,7 +317,7 @@ export default async function AulaDetailsPage({ params, searchParams }: AulaDeta
         </div>
       </div>
 
-      <FeedbackBanner error={resolvedSearch.error} message={resolvedSearch.message} />
+      <FeedbackBanner error={mergedError} message={mergedMessage || undefined} />
 
       <section className="grid gap-6 xl:grid-cols-[1fr_0.95fr]">
         <Card className="p-5 sm:p-6">

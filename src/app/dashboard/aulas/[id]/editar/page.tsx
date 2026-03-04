@@ -41,9 +41,7 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
   const [{ data: aula }, { data: turmas }, { data: laboratorios }] = await Promise.all([
     supabase
       .from("aula")
-      .select(
-        "id_aula, id_turma, id_lab, data_aula, inicio_aula, fim_aula, cor_hex, observacoes",
-      )
+      .select("id_aula, id_turma, id_lab, data_aula, inicio_aula, fim_aula, observacoes")
       .eq("id_aula", idAula)
       .maybeSingle(),
     supabase
@@ -59,7 +57,10 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
     notFound();
   }
 
-  const monthKey = resolvedSearch.mes && /^\d{4}-\d{2}$/.test(resolvedSearch.mes) ? resolvedSearch.mes : null;
+  const monthKey =
+    resolvedSearch.mes && /^\d{4}-\d{2}$/.test(resolvedSearch.mes)
+      ? resolvedSearch.mes
+      : null;
   const backHref = monthKey ? `/dashboard/aulas?mes=${monthKey}` : `/dashboard/aulas/${idAula}`;
   const turmaLabels = buildTurmaLabelMap((turmas ?? []) as TurmaLabelInput[], {
     includeProfessor: true,
@@ -88,8 +89,8 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
       <Card className="max-w-xl p-5 sm:p-6">
         <ConfirmActionForm
           action={updateAula}
-          confirmTitle="Salvar alterações desta aula?"
-          confirmDescription="Confirme para atualizar data/horário, turma, laboratório, cor e observações."
+          confirmTitle="Salvar alteracoes desta aula?"
+          confirmDescription="Confirme para atualizar data, horario, turma, laboratorio e observacoes."
           confirmLabel="Salvar"
           cancelLabel="Revisar"
           className="space-y-3"
@@ -111,13 +112,16 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
               )}
               required
             />
+            <p className="px-1 text-xs text-[color:var(--color-muted)]">
+              A cor da agenda e definida na turma.
+            </p>
           </div>
           <div className="space-y-1">
             <FkAutocomplete
               name="lab_search"
-              aria-label="Laboratório"
+              aria-label="Laboratorio"
               defaultValue={selectedLab ? `${selectedLab.nome_lab} | #${selectedLab.id_lab}` : ""}
-              placeholder="Digite o laboratório (nome ou #ID)"
+              placeholder="Digite o laboratorio (nome ou #ID)"
               options={(laboratorios ?? []).map(
                 (laboratorio) => `${laboratorio.nome_lab} | #${laboratorio.id_lab}`,
               )}
@@ -136,7 +140,7 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
             <input
               type="time"
               name="inicio_aula"
-              aria-label="Início"
+              aria-label="Inicio"
               defaultValue={aula.inicio_aula}
               className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
               required
@@ -151,35 +155,16 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
             />
           </div>
 
-          <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3">
-            <label
-              htmlFor="cor_hex"
-              className="text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--color-muted)]"
-            >
-              Cor da aula
-            </label>
-            <div className="mt-2 flex items-center gap-3">
-              <input
-                id="cor_hex"
-                type="color"
-                name="cor_hex"
-                defaultValue={aula.cor_hex ?? "#111111"}
-                className="h-10 w-14 cursor-pointer rounded-md border border-[color:var(--color-border)] bg-transparent"
-              />
-              <p className="text-xs text-[color:var(--color-muted)]">Ajuste a cor usada na agenda mensal.</p>
-            </div>
-          </div>
-
           <textarea
             name="observacoes"
-            aria-label="Observações da aula"
+            aria-label="Observacoes da aula"
             defaultValue={aula.observacoes ?? ""}
             className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/30 focus-visible:border-[color:var(--color-accent)]"
-            placeholder="Observações da aula"
+            placeholder="Observacoes da aula"
           />
           <Button type="submit" className="w-full">
             <Icons.check aria-hidden="true" className="h-5 w-5" />
-            Salvar alterações
+            Salvar alteracoes
           </Button>
         </ConfirmActionForm>
       </Card>

@@ -639,6 +639,7 @@ export type Database = {
         Row: {
           ano: number
           codigo_turma: string
+          cor_hex: string
           id_curso: number
           id_disciplina: number
           id_turma: number
@@ -648,6 +649,7 @@ export type Database = {
         Insert: {
           ano: number
           codigo_turma?: string
+          cor_hex?: string
           id_curso: number
           id_disciplina: number
           id_turma?: number
@@ -657,6 +659,7 @@ export type Database = {
         Update: {
           ano?: number
           codigo_turma?: string
+          cor_hex?: string
           id_curso?: number
           id_disciplina?: number
           id_turma?: number
