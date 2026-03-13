@@ -15,15 +15,9 @@ export type LinkButtonProps = React.ComponentProps<typeof Link> & {
 export function LinkButton({
   variant = "primary",
   size = "md",
-  prefetch,
   className,
   ...props
 }: LinkButtonProps) {
-  return (
-    <Link
-      {...props}
-      prefetch={prefetch}
-      className={buttonClassName({ variant, size, className })}
-    />
-  );
+  return <Link {...props} className={buttonClassName({ variant, size, className })} />;
 }
+

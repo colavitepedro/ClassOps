@@ -1,5 +1,4 @@
 import { getCurrentTecnico } from "@/lib/auth";
-import { formatInAppTimeZone } from "@/lib/datetime";
 import {
   getAgendaRangeReport,
   getMonthlyAgendaReport,
@@ -96,10 +95,10 @@ export async function GET(request: Request) {
         });
       doc.moveDown(0.2);
       doc.fontSize(10).fillColor("#4B5563");
-      const generatedAt = formatInAppTimeZone(new Date(), {
+      const generatedAt = new Intl.DateTimeFormat("pt-BR", {
         dateStyle: "short",
         timeStyle: "short",
-      });
+      }).format(new Date());
 
       const filterInfo = joinParts([
         turma ? `Turma: ${safeText(turma, 24)}` : null,
@@ -250,10 +249,10 @@ export async function GET(request: Request) {
     });
     doc.moveDown(0.2);
     doc.fontSize(10).fillColor("#4B5563");
-    const generatedAt = formatInAppTimeZone(new Date(), {
+    const generatedAt = new Intl.DateTimeFormat("pt-BR", {
       dateStyle: "short",
       timeStyle: "short",
-    });
+    }).format(new Date());
 
     const filterInfo = joinParts([
       turma ? `Turma: ${safeText(turma, 16)}` : null,

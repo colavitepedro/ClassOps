@@ -1,34 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
 
-import type { LookupSuggestion } from "@/lib/lookups";
+import { getCurrentTecnico } from "@/lib/auth";
 import {
-  getLookupRouteContext,
-  lookupJson,
+  formatLaboratorioLookupValue,
   parseLookupLimit,
-} from "@/lib/lookups-api";
+  type LookupSuggestion,
+} from "@/lib/lookups";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { runSupabaseRpc } from "@/lib/supabase/rpc";
 
 export const dynamic = "force-dynamic";
 
 type LookupLaboratorioRow = {
   id_lab: number;
-  nome_lab: string;
+  nome_lab: string | null;
   local_lab: string | null;
 };
 
 export async function GET(request: NextRequest) {
-  const { response, supabase } = await getLookupRouteContext();
-  if (response || !supabase) {
-    return response as NextResponse;
+  const session = await getCurrentTecnico();
+  if (!session) {
+    return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
-  const searchParams = request.nextUrl.searchParams;
+  const supabase = await createSupabaseServerClient();
   const { data, error } = await runSupabaseRpc<LookupLaboratorioRow>(
     supabase,
     "lookup_laboratorios",
     {
-      p_query: searchParams.get("q"),
-      p_limit: parseLookupLimit(searchParams.get("limit")),
+      p_query: request.nextUrl.searchParams.get("q"),
+      p_limit: parseLookupLimit(request.nextUrl.searchParams.get("limit")),
     },
   );
 
@@ -38,9 +39,13 @@ export async function GET(request: NextRequest) {
 
   const items: LookupSuggestion[] = data.map((row) => ({
     id: row.id_lab,
-    label: row.nome_lab,
-    meta: row.local_lab ? `${row.local_lab} | #${row.id_lab}` : `#${row.id_lab}`,
+    label:
+      formatLaboratorioLookupValue({
+        id_lab: row.id_lab,
+        nome_lab: row.nome_lab,
+        local_lab: row.local_lab,
+      }) ?? `Laboratório | #${row.id_lab}`,
   }));
 
-  return lookupJson(items);
+  return NextResponse.json({ items });
 }

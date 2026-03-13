@@ -10,8 +10,8 @@ import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { requireTecnico } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
-import { getTecnicoLookupLabelById } from "@/lib/lookups";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { buildTecnicoLabelMap } from "@/lib/tecnico-label";
 
 import { updateLaboratorio } from "../actions";
 
@@ -37,27 +37,32 @@ export default async function EditLaboratorioPage({
   const idLab = parseRouteId(resolvedParams.id);
 
   const supabase = await createSupabaseServerClient();
-  const { data: laboratorio } = await supabase
-    .from("laboratorio")
-    .select("id_lab, nome_lab, local_lab, ramal_lab, id_tec_responsavel")
-    .eq("id_lab", idLab)
-    .maybeSingle();
+  const [{ data: laboratorio }, tecnicosResult] = await Promise.all([
+    supabase
+      .from("laboratorio")
+      .select("id_lab, nome_lab, local_lab, ramal_lab, id_tec_responsavel")
+      .eq("id_lab", idLab)
+      .maybeSingle(),
+    isAdmin
+      ? supabase.from("tecnico").select("id_tec, nome_tec").eq("ativo", true).order("nome_tec")
+      : Promise.resolve({ data: [] as Array<{ id_tec: number; nome_tec: string }> }),
+  ]);
+  const tecnicos = tecnicosResult.data ?? [];
+  const tecnicoLabelMap = buildTecnicoLabelMap(tecnicos);
+  const selectedTecnico = tecnicos.find(
+    (tecnico) => tecnico.id_tec === laboratorio?.id_tec_responsavel,
+  );
 
   if (!laboratorio) {
     notFound();
   }
 
-  const selectedTecnicoLabel =
-    isAdmin && laboratorio.id_tec_responsavel
-      ? await getTecnicoLookupLabelById(laboratorio.id_tec_responsavel)
-      : null;
-
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <BackLink href="/dashboard/laboratorios" label="Voltar para laboratorios" />
+        <BackLink href="/dashboard/laboratorios" label="Voltar para laboratórios" />
         <h1 className="text-2xl font-semibold text-[color:var(--color-fg)]">
-          Editar laboratorio
+          Editar laboratório
         </h1>
       </div>
 
@@ -66,15 +71,15 @@ export default async function EditLaboratorioPage({
       <Card className="max-w-xl p-5 sm:p-6">
         <ConfirmActionForm
           action={updateLaboratorio}
-          confirmTitle="Salvar alteracoes do laboratorio?"
-          confirmDescription="Confirme para atualizar os dados do laboratorio."
+          confirmTitle="Salvar alterações do laboratório?"
+          confirmDescription="Confirme para atualizar os dados do laboratório."
           confirmLabel="Salvar"
           cancelLabel="Cancelar"
           className="space-y-3"
         >
           <input type="hidden" name="id_lab" value={laboratorio.id_lab} />
           <Input
-            aria-label="Nome do laboratorio"
+            aria-label="Nome do laboratório"
             name="nome_lab"
             defaultValue={laboratorio.nome_lab}
             required
@@ -93,27 +98,33 @@ export default async function EditLaboratorioPage({
             <div className="space-y-1">
               <FkAutocomplete
                 name="tecnico_search"
-                hiddenInputName="id_tec_responsavel"
-                selectedId={laboratorio.id_tec_responsavel}
-                selectedLabel={selectedTecnicoLabel}
-                lookupEndpoint="/api/lookups/tecnicos"
-                aria-label="Tecnico responsavel"
-                placeholder="Digite o tecnico responsavel (opcional)"
+                aria-label="Técnico responsável"
+                defaultValue={
+                  selectedTecnico
+                    ? `${tecnicoLabelMap.get(selectedTecnico.id_tec) ?? selectedTecnico.nome_tec} | #${selectedTecnico.id_tec}`
+                    : ""
+                }
+                placeholder="Digite o técnico responsável (opcional)"
+                options={tecnicos.map(
+                  (tecnico) =>
+                    `${tecnicoLabelMap.get(tecnico.id_tec) ?? tecnico.nome_tec} | #${tecnico.id_tec}`,
+                )}
               />
             </div>
           ) : (
             <Input
               value={session.tecnico.nome_tec}
               disabled
-              aria-label="Tecnico responsavel"
+              aria-label="Técnico responsável"
             />
           )}
           <Button type="submit" className="w-full">
             <Icons.check aria-hidden="true" className="h-5 w-5" />
-            Salvar alteracoes
+            Salvar alterações
           </Button>
         </ConfirmActionForm>
       </Card>
     </div>
   );
 }
+

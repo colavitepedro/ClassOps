@@ -228,7 +228,6 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
                             <Link
                               key={subItem.key}
                               href={subItem.href}
-                              prefetch={subItem.href.includes("#") ? false : undefined}
                               onClick={closeMobileDrawer}
                               className={cn(
                                 "flex items-center gap-2 rounded-[var(--radius-lg)] border px-3 py-2 text-xs font-medium transition",

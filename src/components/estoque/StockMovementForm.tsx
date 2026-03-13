@@ -22,9 +22,9 @@ type MovementItemOption = {
 
 type StockMovementFormProps = {
   action: (formData: FormData) => void | Promise<void>;
-  labs?: LabOption[];
-  items?: MovementItemOption[];
-  aulaOptions?: string[];
+  labs: LabOption[];
+  items: MovementItemOption[];
+  aulaOptions: string[];
   buttonClassName: string;
 };
 
@@ -48,12 +48,14 @@ function toItemOptionLabel(item: MovementItemOption) {
 
 export function StockMovementForm({
   action,
-  labs = [],
-  items = [],
-  aulaOptions = [],
+  labs,
+  items,
+  aulaOptions,
   buttonClassName,
 }: StockMovementFormProps) {
-  const [selectedLabId, setSelectedLabId] = React.useState<number | null>(null);
+  const [labLookupValue, setLabLookupValue] = React.useState("");
+
+  const selectedLabId = React.useMemo(() => parseIdToken(labLookupValue), [labLookupValue]);
 
   const allItemOptions = React.useMemo(
     () => items.map(toItemOptionLabel).sort((a, b) => a.localeCompare(b, "pt-BR")),
@@ -82,70 +84,48 @@ export function StockMovementForm({
       .sort((a, b) => a.localeCompare(b, "pt-BR"));
   }, [allItemOptions, scopedItems, selectedLabId]);
 
-  const showingFallbackCatalog = Boolean(
-    selectedLabId && items.length > 0 && scopedItems.length === 0,
-  );
-  const usesStaticCatalog = labs.length > 0 || items.length > 0 || aulaOptions.length > 0;
+  const showingFallbackCatalog = Boolean(selectedLabId && scopedItems.length === 0);
 
   return (
     <form action={action} className="mt-4 space-y-3">
       <div className="space-y-1">
         <FkAutocomplete
           name="lab_search"
-          hiddenInputName="id_lab"
-          lookupEndpoint={usesStaticCatalog ? undefined : "/api/lookups/laboratorios"}
-          options={
-            usesStaticCatalog
-              ? labs.map((lab) => `${lab.nome_lab} | #${lab.id_lab}`)
-              : undefined
-          }
-          placeholder="Digite o laboratorio (nome ou #ID)"
-          onSelectionChange={(selection) => {
-            if (selection.id) {
-              setSelectedLabId(Number(selection.id));
-              return;
-            }
-
-            setSelectedLabId(parseIdToken(selection.label));
-          }}
+          placeholder="Digite o laboratório (nome ou #ID)"
+          options={labs.map((lab) => `${lab.nome_lab} | #${lab.id_lab}`)}
+          onValueChange={setLabLookupValue}
           required
         />
         <p className="px-1 text-xs text-[color:var(--color-muted)]">
-          Digite para filtrar e selecione uma sugestao.
+          Digite para filtrar e selecione uma sugestão.
         </p>
       </div>
 
       <div className="space-y-1">
         <FkAutocomplete
           name="item_search"
-          hiddenInputName="id_item"
-          lookupEndpoint={usesStaticCatalog ? undefined : "/api/lookups/itens"}
-          lookupParams={
-            usesStaticCatalog
-              ? undefined
-              : {
-                  lab_id: selectedLabId,
-                  only_movable: 1,
-                }
-          }
-          options={usesStaticCatalog ? filteredItemOptions : undefined}
-          placeholder="Digite o item movimentavel (nome ou #ID)"
+          placeholder="Digite o item movimentável (nome ou #ID)"
+          options={filteredItemOptions}
           required
         />
         {selectedLabId ? (
           <p className="px-1 text-xs text-[color:var(--color-muted)]">
-            {usesStaticCatalog
-              ? showingFallbackCatalog
-                ? "Nao ha itens com historico nesse laboratorio. Exibindo catalogo permitido."
-                : `${scopedItems.length} item(ns) disponivel(is) para o laboratorio selecionado.`
-              : "Os itens exibidos priorizam o estoque do laboratorio selecionado."}
+            {showingFallbackCatalog
+              ? "Não há itens com histórico nesse laboratório. Exibindo catálogo permitido."
+              : `${scopedItems.length} item(ns) disponível(is) para o laboratório selecionado.`}
           </p>
         ) : (
           <p className="px-1 text-xs text-[color:var(--color-muted)]">
-            Selecione o laboratorio primeiro para priorizar os itens desse estoque.
+            Selecione o laboratório primeiro para priorizar os itens desse estoque.
           </p>
         )}
       </div>
+
+      {items.length === 0 ? (
+        <p className="text-xs text-[color:var(--color-muted)]">
+          Nenhum reagente/consumível disponível para movimentação.
+        </p>
+      ) : null}
 
       <div className="grid grid-cols-2 gap-3">
         <select
@@ -155,7 +135,7 @@ export function StockMovementForm({
           required
         >
           <option value="E">Entrada (E)</option>
-          <option value="S">Saida (S)</option>
+          <option value="S">Saída (S)</option>
           <option value="A">Ajuste (A)</option>
         </select>
         <select
@@ -163,7 +143,7 @@ export function StockMovementForm({
           className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
           defaultValue=""
         >
-          <option value="">Direcao do ajuste</option>
+          <option value="">Direção do ajuste</option>
           <option value="+">+</option>
           <option value="-">-</option>
         </select>
@@ -180,27 +160,24 @@ export function StockMovementForm({
 
       <div className="space-y-1">
         <FkAutocomplete
-          name="id_aula_search"
-          hiddenInputName="id_aula"
-          lookupEndpoint={usesStaticCatalog ? undefined : "/api/lookups/aulas"}
-          lookupParams={usesStaticCatalog ? undefined : { lab_id: selectedLabId }}
-          options={usesStaticCatalog ? aulaOptions : undefined}
+          name="id_aula"
           placeholder="Aula vinculada (opcional) - digite nome ou #ID"
+          options={aulaOptions}
         />
         <p className="px-1 text-xs text-[color:var(--color-muted)]">
-          A aula vinculada precisa ser do mesmo laboratorio da movimentacao.
+          A aula vinculada precisa ser do mesmo laboratório da movimentação.
         </p>
       </div>
 
       <textarea
         name="observacao"
         className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm"
-        placeholder="Observacao (opcional)"
+        placeholder="Observação (opcional)"
       />
 
       <Button type="submit" variant="secondary" className={`w-full ${buttonClassName}`}>
         <Icons.check aria-hidden="true" className="h-5 w-5" />
-        Registrar movimentacao
+        Registrar movimentação
       </Button>
     </form>
   );
