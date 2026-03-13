@@ -7,7 +7,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
-import { requireTecnico } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -28,7 +27,6 @@ export default async function EditDisciplinaPage({
   params,
   searchParams,
 }: EditDisciplinaPageProps) {
-  await requireTecnico();
   const resolvedParams = await params;
   const resolvedSearch = await searchParams;
   const idDisciplina = parseRouteId(resolvedParams.id);

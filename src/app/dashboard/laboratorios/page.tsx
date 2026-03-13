@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { CrudPageHeader } from "@/components/crud/CrudPageHeader";
+import { CrudPagination } from "@/components/crud/CrudPagination";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
 import { Button } from "@/components/ui/button";
@@ -9,8 +10,8 @@ import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { requireTecnico } from "@/lib/auth";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { buildTecnicoLabelMap } from "@/lib/tecnico-label";
+import { getLaboratoriosList } from "@/lib/crud-list-data";
+import { getTotalPages, normalizePage } from "@/lib/pagination";
 
 import { createLaboratorio, deleteLaboratorio } from "./actions";
 
@@ -18,10 +19,22 @@ type SearchParams = Promise<{
   error?: string;
   message?: string;
   q?: string;
+  page?: string;
 }>;
 
 interface LaboratoriosPageProps {
   searchParams: SearchParams;
+}
+
+function buildPageHref(query: string, page: number) {
+  const nextQuery = new URLSearchParams();
+  if (query) {
+    nextQuery.set("q", query);
+  }
+  if (page > 1) {
+    nextQuery.set("page", String(page));
+  }
+  return nextQuery.size > 0 ? `/dashboard/laboratorios?${nextQuery.toString()}` : "/dashboard/laboratorios";
 }
 
 export default async function LaboratoriosPage({
@@ -30,78 +43,54 @@ export default async function LaboratoriosPage({
   const session = await requireTecnico();
   const isAdmin = session.tecnico.is_admin;
   const params = await searchParams;
-  const supabase = await createSupabaseServerClient();
-  const query = String(params.q ?? "").trim().toLowerCase();
-  const [{ data: laboratorios }, tecnicosResult] = await Promise.all([
-    supabase
-      .from("laboratorio")
-      .select(
-        "id_lab, nome_lab, local_lab, ramal_lab, id_tec_responsavel, tecnico:id_tec_responsavel(nome_tec)",
-      )
-      .order("nome_lab"),
-    isAdmin
-      ? supabase.from("tecnico").select("id_tec, nome_tec").eq("ativo", true).order("nome_tec")
-      : Promise.resolve({ data: [] as Array<{ id_tec: number; nome_tec: string }> }),
-  ]);
-  const tecnicos = tecnicosResult.data ?? [];
-  const tecnicoLabelMap = buildTecnicoLabelMap(tecnicos);
-
-  const filteredLabs = (laboratorios ?? []).filter((lab) => {
-    if (!query) {
-      return true;
-    }
-
-    const haystack = `${lab.nome_lab ?? ""} ${lab.local_lab ?? ""} ${lab.ramal_lab ?? ""} ${lab.tecnico?.nome_tec ?? ""}`.toLowerCase();
-    return haystack.includes(query);
+  const query = String(params.q ?? "").trim();
+  const page = normalizePage(params.page, 1);
+  const { rows, totalCount, error } = await getLaboratoriosList({
+    q: query,
+    page: String(page),
   });
-
-  function tecnicoDisplayName(idTec: number | null, nomeTec: string | null | undefined) {
-    if (!idTec) return nomeTec ?? "-";
-    return tecnicoLabelMap.get(idTec) ?? nomeTec ?? "-";
-  }
+  const totalPages = getTotalPages(totalCount, 30);
 
   return (
     <div className="space-y-6">
       <CrudPageHeader
-        title="Laboratórios"
-        description="Configure laboratórios e seus técnicos responsáveis para o planejamento de aulas."
+        title="Laboratorios"
+        description="Configure laboratorios e seus tecnicos responsaveis para o planejamento de aulas."
       />
-      <FeedbackBanner error={params.error} message={params.message} />
+      <FeedbackBanner error={params.error ?? error ?? undefined} message={params.message} />
 
       <div className="grid gap-6 xl:grid-cols-[0.85fr_1.15fr]">
         <Card className="p-5 sm:p-6">
           <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-            Novo laboratório
+            Novo laboratorio
           </h2>
           <form action={createLaboratorio} className="mt-4 space-y-3">
-            <Input name="nome_lab" placeholder="Nome do laboratório" required />
+            <Input name="nome_lab" placeholder="Nome do laboratorio" required />
             <Input name="local_lab" placeholder="Local (opcional)" />
             <Input name="ramal_lab" placeholder="Ramal (opcional)" />
             {isAdmin ? (
               <div className="space-y-1">
                 <FkAutocomplete
                   name="tecnico_search"
-                  placeholder="Digite o técnico responsável (opcional)"
-                  options={tecnicos.map(
-                    (tecnico) =>
-                      `${tecnicoLabelMap.get(tecnico.id_tec) ?? tecnico.nome_tec} | #${tecnico.id_tec}`,
-                  )}
+                  hiddenInputName="id_tec_responsavel"
+                  lookupEndpoint="/api/lookups/tecnicos"
+                  placeholder="Digite o tecnico responsavel (opcional)"
                 />
               </div>
             ) : (
               <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3 text-sm">
                 <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-                  Responsável
+                  Responsavel
                 </p>
                 <p className="mt-2 font-semibold text-[color:var(--color-fg)]">{session.tecnico.nome_tec}</p>
                 <p className="mt-1 text-xs text-[color:var(--color-muted)]">
-                  Este laboratório ficará vinculado ao seu usuário.
+                  Este laboratorio ficara vinculado ao seu usuario.
                 </p>
               </div>
             )}
             <Button type="submit" className="w-full">
               <Icons.plus aria-hidden="true" className="h-5 w-5" />
-              Cadastrar laboratório
+              Cadastrar laboratorio
             </Button>
           </form>
         </Card>
@@ -109,18 +98,18 @@ export default async function LaboratoriosPage({
         <Card className="p-5 sm:p-6">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-              Laboratórios cadastrados
+              Laboratorios cadastrados
             </h2>
             <span className="text-sm text-[color:var(--color-muted)]">
-              {filteredLabs.length} registros
+              {totalCount} registros
             </span>
           </div>
 
           <form method="GET" className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center">
             <Input
               name="q"
-              defaultValue={params.q ?? ""}
-              placeholder="Filtrar por nome, local ou técnico..."
+              defaultValue={query}
+              placeholder="Filtrar por nome, local ou tecnico..."
               className="sm:min-w-[320px]"
             />
             <Button type="submit" className="w-full sm:w-auto">
@@ -135,10 +124,10 @@ export default async function LaboratoriosPage({
             </Link>
           </form>
 
-          {filteredLabs.length > 0 ? (
+          {rows.length > 0 ? (
             <>
               <div className="mt-4 space-y-3 md:hidden">
-                {filteredLabs.map((laboratorio) => (
+                {rows.map((laboratorio) => (
                   <article
                     key={laboratorio.id_lab}
                     className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4"
@@ -150,7 +139,7 @@ export default async function LaboratoriosPage({
                       Local: {laboratorio.local_lab ?? laboratorio.ramal_lab ?? "-"}
                     </p>
                     <p className="mt-1 text-xs text-[color:var(--color-muted)]">
-                      Técnico: {tecnicoDisplayName(laboratorio.id_tec_responsavel ?? null, laboratorio.tecnico?.nome_tec)}
+                      Tecnico: {laboratorio.tecnico_nome ?? "-"}
                     </p>
 
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -163,8 +152,8 @@ export default async function LaboratoriosPage({
                       </Link>
                       <ConfirmActionForm
                         action={deleteLaboratorio}
-                        confirmTitle="Excluir laboratório?"
-                        confirmDescription="Confirme para remover o laboratório. A exclusão pode falhar se houver aulas/estoque vinculados."
+                        confirmTitle="Excluir laboratorio?"
+                        confirmDescription="Confirme para remover o laboratorio. A exclusao pode falhar se houver aulas/estoque vinculados."
                         confirmLabel="Excluir"
                         cancelLabel="Cancelar"
                         tone="danger"
@@ -184,14 +173,14 @@ export default async function LaboratoriosPage({
                 <table className="min-w-full text-sm">
                   <thead>
                     <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
-                      <th className="px-2 py-2 font-medium">Laboratório</th>
+                      <th className="px-2 py-2 font-medium">Laboratorio</th>
                       <th className="px-2 py-2 font-medium">Local</th>
-                      <th className="px-2 py-2 font-medium">Técnico</th>
-                      <th className="px-2 py-2 font-medium">Ações</th>
+                      <th className="px-2 py-2 font-medium">Tecnico</th>
+                      <th className="px-2 py-2 font-medium">Acoes</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredLabs.map((laboratorio) => (
+                    {rows.map((laboratorio) => (
                       <tr
                         key={laboratorio.id_lab}
                         className="border-b border-[color:var(--color-border)] last:border-b-0"
@@ -200,9 +189,7 @@ export default async function LaboratoriosPage({
                         <td className="px-2 py-3">
                           {laboratorio.local_lab ?? laboratorio.ramal_lab ?? "-"}
                         </td>
-                        <td className="px-2 py-3">
-                          {tecnicoDisplayName(laboratorio.id_tec_responsavel ?? null, laboratorio.tecnico?.nome_tec)}
-                        </td>
+                        <td className="px-2 py-3">{laboratorio.tecnico_nome ?? "-"}</td>
                         <td className="px-2 py-3">
                           <div className="flex flex-wrap items-center gap-2">
                             <Link
@@ -214,8 +201,8 @@ export default async function LaboratoriosPage({
                             </Link>
                             <ConfirmActionForm
                               action={deleteLaboratorio}
-                              confirmTitle="Excluir laboratório?"
-                              confirmDescription="Confirme para remover o laboratório. A exclusão pode falhar se houver aulas/estoque vinculados."
+                              confirmTitle="Excluir laboratorio?"
+                              confirmDescription="Confirme para remover o laboratorio. A exclusao pode falhar se houver aulas/estoque vinculados."
                               confirmLabel="Excluir"
                               cancelLabel="Cancelar"
                               tone="danger"
@@ -233,10 +220,17 @@ export default async function LaboratoriosPage({
                   </tbody>
                 </table>
               </div>
+
+              <CrudPagination
+                currentPage={page}
+                totalPages={totalPages}
+                previousHref={buildPageHref(query, page - 1)}
+                nextHref={buildPageHref(query, page + 1)}
+              />
             </>
           ) : (
             <p className="mt-4 text-sm text-[color:var(--color-muted)]">
-              Nenhum laboratório cadastrado.
+              Nenhum laboratorio cadastrado.
             </p>
           )}
         </Card>
@@ -244,4 +238,3 @@ export default async function LaboratoriosPage({
     </div>
   );
 }
-

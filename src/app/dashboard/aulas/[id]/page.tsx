@@ -6,7 +6,7 @@ import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icons";
-import { requireTecnico } from "@/lib/auth";
+import { formatInAppTimeZone, getTodayIsoDate } from "@/lib/datetime";
 import { parseRouteId } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildTurmaBaseLabel } from "@/lib/turma-label";
@@ -141,10 +141,10 @@ function formatDateShortPtBR(dateIso: string) {
 }
 
 function formatDateTime(value: string) {
-  return new Intl.DateTimeFormat("pt-BR", {
+  return formatInAppTimeZone(value, {
     dateStyle: "short",
     timeStyle: "short",
-  }).format(new Date(value));
+  });
 }
 
 function formatNumber(value: number) {
@@ -155,7 +155,7 @@ function formatNumber(value: number) {
 }
 
 function statusTag(dateIso: string) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getTodayIsoDate();
 
   if (dateIso === today) {
     return {
@@ -205,7 +205,6 @@ function movementTag(tipo: "E" | "S" | "A", direcao: string | null) {
 }
 
 export default async function AulaDetailsPage({ params, searchParams }: AulaDetailsPageProps) {
-  await requireTecnico();
   const resolvedParams = await params;
   const resolvedSearch = await searchParams;
   const idAula = parseRouteId(resolvedParams.id);
