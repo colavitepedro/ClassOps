@@ -8,14 +8,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
-import { requireTecnico } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
-  buildTurmaBaseLabel,
-  buildTurmaLabelMap,
-  type TurmaLabelInput,
-} from "@/lib/turma-label";
+  getLaboratorioLookupLabelById,
+  getTurmaLookupLabelById,
+} from "@/lib/lookups";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { updateAula } from "../../actions";
 
@@ -32,26 +30,16 @@ interface EditAulaPageProps {
 }
 
 export default async function EditAulaPage({ params, searchParams }: EditAulaPageProps) {
-  await requireTecnico();
   const resolvedParams = await params;
   const resolvedSearch = await searchParams;
   const idAula = parseRouteId(resolvedParams.id);
   const supabase = await createSupabaseServerClient();
 
-  const [{ data: aula }, { data: turmas }, { data: laboratorios }] = await Promise.all([
-    supabase
-      .from("aula")
-      .select("id_aula, id_turma, id_lab, data_aula, inicio_aula, fim_aula, observacoes")
-      .eq("id_aula", idAula)
-      .maybeSingle(),
-    supabase
-      .from("turma")
-      .select(
-        "id_turma, codigo_turma, ano, semestre_letivo, turno, disciplina:id_disciplina(nome), turma_professor(professor:id_prof(nome))",
-      )
-      .order("id_turma", { ascending: false }),
-    supabase.from("laboratorio").select("id_lab, nome_lab").order("nome_lab"),
-  ]);
+  const { data: aula } = await supabase
+    .from("aula")
+    .select("id_aula, id_turma, id_lab, data_aula, inicio_aula, fim_aula, observacoes")
+    .eq("id_aula", idAula)
+    .maybeSingle();
 
   if (!aula) {
     notFound();
@@ -62,11 +50,10 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
       ? resolvedSearch.mes
       : null;
   const backHref = monthKey ? `/dashboard/aulas?mes=${monthKey}` : `/dashboard/aulas/${idAula}`;
-  const turmaLabels = buildTurmaLabelMap((turmas ?? []) as TurmaLabelInput[], {
-    includeProfessor: true,
-  });
-  const selectedTurma = turmas?.find((turma) => turma.id_turma === aula.id_turma);
-  const selectedLab = laboratorios?.find((laboratorio) => laboratorio.id_lab === aula.id_lab);
+  const [selectedTurmaLabel, selectedLabLabel] = await Promise.all([
+    getTurmaLookupLabelById(aula.id_turma),
+    getLaboratorioLookupLabelById(aula.id_lab),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -99,17 +86,12 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
           <div className="space-y-1">
             <FkAutocomplete
               name="turma_search"
+              hiddenInputName="id_turma"
+              selectedId={aula.id_turma}
+              selectedLabel={selectedTurmaLabel}
+              lookupEndpoint="/api/lookups/turmas"
               aria-label="Turma"
-              defaultValue={
-                selectedTurma
-                  ? `${turmaLabels.get(selectedTurma.id_turma) ?? buildTurmaBaseLabel(selectedTurma, { includeProfessor: true })} | #${selectedTurma.id_turma}`
-                  : ""
-              }
               placeholder="Digite a turma (nome ou #ID)"
-              options={(turmas ?? []).map(
-                (turma) =>
-                  `${turmaLabels.get(turma.id_turma) ?? buildTurmaBaseLabel(turma, { includeProfessor: true })} | #${turma.id_turma}`,
-              )}
               required
             />
             <p className="px-1 text-xs text-[color:var(--color-muted)]">
@@ -119,12 +101,12 @@ export default async function EditAulaPage({ params, searchParams }: EditAulaPag
           <div className="space-y-1">
             <FkAutocomplete
               name="lab_search"
+              hiddenInputName="id_lab"
+              selectedId={aula.id_lab}
+              selectedLabel={selectedLabLabel}
+              lookupEndpoint="/api/lookups/laboratorios"
               aria-label="Laboratorio"
-              defaultValue={selectedLab ? `${selectedLab.nome_lab} | #${selectedLab.id_lab}` : ""}
               placeholder="Digite o laboratorio (nome ou #ID)"
-              options={(laboratorios ?? []).map(
-                (laboratorio) => `${laboratorio.nome_lab} | #${laboratorio.id_lab}`,
-              )}
               required
             />
           </div>

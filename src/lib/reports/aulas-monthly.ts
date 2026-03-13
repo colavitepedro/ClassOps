@@ -1,4 +1,5 @@
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { getCurrentMonthKey } from "@/lib/datetime";
 import { buildTurmaLabelMap, type TurmaLabelInput } from "@/lib/turma-label";
 import { parseIdTokenFromLookup } from "@/lib/dashboard";
 
@@ -55,9 +56,7 @@ function normalizeMonthKey(value: string | null | undefined) {
     return value;
   }
 
-  const today = new Date();
-  const month = String(today.getMonth() + 1).padStart(2, "0");
-  return `${today.getFullYear()}-${month}`;
+  return getCurrentMonthKey();
 }
 
 function monthKeyToDate(monthKey: string) {

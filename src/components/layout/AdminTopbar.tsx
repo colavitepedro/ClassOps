@@ -6,6 +6,7 @@ import { signOut } from "@/app/auth/actions";
 import { dashboardNavItems } from "@/components/layout/dashboard-nav";
 import { Button } from "@/components/ui/button";
 import { Icons } from "@/components/ui/icons";
+import { formatInAppTimeZone } from "@/lib/datetime";
 
 interface AdminTopbarProps {
   tecnicoNome: string;
@@ -31,13 +32,12 @@ export function AdminTopbar({ tecnicoNome, isAdmin }: AdminTopbarProps) {
   const pathname = usePathname();
   const title = resolveTitle(pathname);
 
-  const today = new Date();
-  const formatted = new Intl.DateTimeFormat("pt-BR", {
+  const formatted = formatInAppTimeZone(new Date(), {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
-  }).format(today);
+  });
 
   return (
     <header className="sticky top-0 z-20 border-b border-[color:var(--color-border)] bg-[color:var(--color-surface)]/95 px-4 py-4 shadow-sm backdrop-blur sm:px-6 md:px-10">

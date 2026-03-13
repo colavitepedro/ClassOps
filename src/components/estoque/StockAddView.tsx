@@ -170,6 +170,7 @@ export function StockAddView({ itemType, feedback }: StockAddViewProps) {
             <div className="mt-3 space-y-2 text-sm">
               <Link
                 href="/dashboard/estoque#movimentacao"
+                prefetch={false}
                 className="flex items-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] px-3 py-2 text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
               >
                 <Icons.chart className="h-4 w-4" aria-hidden="true" />

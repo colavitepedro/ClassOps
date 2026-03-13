@@ -3,6 +3,19 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { assertRequiredEnv, env } from "@/lib/env";
 
+function isPrefetchRequest(request: NextRequest) {
+  return (
+    request.headers.has("next-router-prefetch") ||
+    request.headers.get("purpose") === "prefetch"
+  );
+}
+
+function hasSupabaseSessionCookie(request: NextRequest) {
+  return request.cookies
+    .getAll()
+    .some((cookie) => cookie.name.startsWith("sb-"));
+}
+
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({
     request: {
@@ -11,6 +24,10 @@ export async function proxy(request: NextRequest) {
   });
 
   assertRequiredEnv();
+
+  if (isPrefetchRequest(request) || !hasSupabaseSessionCookie(request)) {
+    return response;
+  }
 
   const supabase = createServerClient(
     env.NEXT_PUBLIC_SUPABASE_URL,

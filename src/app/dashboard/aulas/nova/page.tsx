@@ -5,13 +5,8 @@ import { Card } from "@/components/ui/card";
 import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
-import { requireTecnico } from "@/lib/auth";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import {
-  buildTurmaBaseLabel,
-  buildTurmaLabelMap,
-  type TurmaLabelInput,
-} from "@/lib/turma-label";
+import { normalizeMonth } from "@/lib/aulas-data";
+import { getTodayIsoDate } from "@/lib/datetime";
 
 import { createAula } from "../actions";
 
@@ -24,15 +19,6 @@ type SearchParams = Promise<{
 
 interface NewAulaPageProps {
   searchParams: SearchParams;
-}
-
-function normalizeMonth(value: string | undefined) {
-  if (value && /^\d{4}-\d{2}$/.test(value)) {
-    return value;
-  }
-
-  const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
 }
 
 function normalizeDate(value: string | undefined) {
@@ -58,7 +44,6 @@ const subtleBlueButtonClass =
   "border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)] shadow-sm hover:border-[color:var(--tone-info-border)] hover:bg-[color:var(--tone-info-bg)] hover:text-[color:var(--tone-info-fg)] hover:brightness-95 hover:shadow-md";
 
 export default async function NewAulaPage({ searchParams }: NewAulaPageProps) {
-  await requireTecnico();
   const params = await searchParams;
   const selectedDate = normalizeDate(params.data);
   const monthKey = normalizeMonth(params.mes ?? selectedDate?.slice(0, 7));
@@ -70,21 +55,7 @@ export default async function NewAulaPage({ searchParams }: NewAulaPageProps) {
   }
   const returnTo = `/dashboard/aulas/nova?${returnToQuery.toString()}`;
 
-  const supabase = await createSupabaseServerClient();
-  const [{ data: turmas }, { data: laboratorios }] = await Promise.all([
-    supabase
-      .from("turma")
-      .select(
-        "id_turma, codigo_turma, ano, semestre_letivo, turno, disciplina:id_disciplina(nome), turma_professor(professor:id_prof(nome))",
-      )
-      .order("id_turma", { ascending: false }),
-    supabase.from("laboratorio").select("id_lab, nome_lab").order("nome_lab"),
-  ]);
-
-  const turmaLabels = buildTurmaLabelMap((turmas ?? []) as TurmaLabelInput[], {
-    includeProfessor: true,
-  });
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = getTodayIsoDate();
   const defaultDate = selectedDate ?? todayIso;
 
   return (
@@ -103,11 +74,9 @@ export default async function NewAulaPage({ searchParams }: NewAulaPageProps) {
 
           <FkAutocomplete
             name="turma_search"
+            hiddenInputName="id_turma"
+            lookupEndpoint="/api/lookups/turmas"
             placeholder="Digite a turma (nome ou #ID)"
-            options={(turmas ?? []).map(
-              (turma) =>
-                `${turmaLabels.get(turma.id_turma) ?? buildTurmaBaseLabel(turma, { includeProfessor: true })} | #${turma.id_turma}`,
-            )}
             required
           />
           <p className="px-1 text-xs text-[color:var(--color-muted)]">
@@ -116,8 +85,9 @@ export default async function NewAulaPage({ searchParams }: NewAulaPageProps) {
 
           <FkAutocomplete
             name="lab_search"
+            hiddenInputName="id_lab"
+            lookupEndpoint="/api/lookups/laboratorios"
             placeholder="Digite o laboratorio (nome ou #ID)"
-            options={(laboratorios ?? []).map((lab) => `${lab.nome_lab} | #${lab.id_lab}`)}
             required
           />
 
