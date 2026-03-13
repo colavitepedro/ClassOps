@@ -9,17 +9,10 @@ interface BackLinkProps extends Omit<ComponentProps<typeof Link>, "href"> {
   label?: string;
 }
 
-export function BackLink({
-  href,
-  label = "Voltar",
-  prefetch = false,
-  className,
-  ...props
-}: BackLinkProps) {
+export function BackLink({ href, label = "Voltar", className, ...props }: BackLinkProps) {
   return (
     <Link
       href={href}
-      prefetch={prefetch}
       className={cn(
         "group inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-3 py-1.5 text-sm text-[color:var(--color-muted)] shadow-sm transition hover:border-[color:var(--color-fg)]/20 hover:bg-[color:var(--color-surface-muted)] hover:text-[color:var(--color-fg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--color-accent)]/25",
         className,

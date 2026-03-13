@@ -19,24 +19,13 @@ type LookupParams = Record<
 
 type FkAutocompleteProps = Omit<InputProps, "type" | "list" | "value"> & {
   options?: string[];
+  lookupEndpoint?: string;
+  lookupParams?: LookupParams;
   emptyMessage?: string;
   loadingMessage?: string;
   maxVisibleOptions?: number;
   minQueryLength?: number;
   onValueChange?: (value: string) => void;
-  onSelectionChange?: (selection: {
-    id: string | null;
-    label: string;
-  }) => void;
-  hiddenInputName?: string;
-  selectedId?: string | number | null;
-  selectedLabel?: string | null;
-  fetchSuggestions?: (
-    query: string,
-    signal: AbortSignal,
-  ) => Promise<FkAutocompleteSuggestion[]>;
-  lookupEndpoint?: string;
-  lookupParams?: LookupParams;
 };
 
 function normalizeLookupText(value: string) {
@@ -46,92 +35,48 @@ function normalizeLookupText(value: string) {
     .toLowerCase();
 }
 
-function parseTokenId(value: string | null | undefined) {
-  const raw = String(value ?? "").trim();
-  if (!raw) {
-    return null;
-  }
-
-  const match = raw.match(/#\s*(\d+)/);
-  if (!match) {
-    return null;
-  }
-
-  const parsed = Number(match[1]);
-  if (!Number.isInteger(parsed) || parsed <= 0) {
-    return null;
-  }
-
-  return String(parsed);
-}
-
-function buildRemoteUrl(endpoint: string, query: string, params: LookupParams) {
-  const search = new URLSearchParams();
-  search.set("q", query);
-
-  Object.entries(params).forEach(([key, value]) => {
-    if (value === null || value === undefined || value === "") {
-      return;
-    }
-
-    search.set(key, String(value));
-  });
-
-  return `${endpoint}?${search.toString()}`;
-}
-
 export function FkAutocomplete({
   options = [],
   className,
   defaultValue,
   placeholder,
-  emptyMessage = "Nenhuma opcao encontrada.",
-  loadingMessage = "Buscando opcoes...",
+  lookupEndpoint,
+  lookupParams,
+  emptyMessage = "Nenhuma opção encontrada.",
+  loadingMessage = "Buscando opções...",
   maxVisibleOptions = 8,
   minQueryLength = 0,
   onValueChange,
-  onSelectionChange,
   onChange,
   onFocus,
   onBlur,
   onKeyDown,
-  hiddenInputName,
-  selectedId,
-  selectedLabel,
-  fetchSuggestions,
-  lookupEndpoint,
-  lookupParams,
   ...props
 }: FkAutocompleteProps) {
   const rootRef = React.useRef<HTMLDivElement | null>(null);
   const abortRef = React.useRef<AbortController | null>(null);
   const cacheRef = React.useRef(new Map<string, FkAutocompleteSuggestion[]>());
-  const isRemote = Boolean(fetchSuggestions || lookupEndpoint);
-  const initialLabel = String(selectedLabel ?? defaultValue ?? "");
-  const initialSelectedId =
-    selectedId !== null && selectedId !== undefined && String(selectedId).trim().length > 0
-      ? String(selectedId)
-      : parseTokenId(initialLabel);
+  const isRemote = Boolean(lookupEndpoint);
   const [isOpen, setIsOpen] = React.useState(false);
   const [isLoading, setIsLoading] = React.useState(false);
   const [activeIndex, setActiveIndex] = React.useState(-1);
-  const [value, setValue] = React.useState(initialLabel);
-  const [selectedHiddenValue, setSelectedHiddenValue] = React.useState<string | null>(
-    initialSelectedId,
-  );
+  const [value, setValue] = React.useState(String(defaultValue ?? ""));
   const [remoteSuggestions, setRemoteSuggestions] = React.useState<
     FkAutocompleteSuggestion[]
   >([]);
+
   const deferredQuery = React.useDeferredValue(value);
-  const stableLookupParams = React.useMemo(
+  const serializedLookupParams = React.useMemo(
     () => JSON.stringify(lookupParams ?? {}),
     [lookupParams],
   );
 
-  const staticSuggestions = React.useMemo(() => {
+  const filteredOptions = React.useMemo<FkAutocompleteSuggestion[]>(() => {
     const normalizedQuery = normalizeLookupText(deferredQuery.trim());
     const ranked = normalizedQuery
-      ? options.filter((option) => normalizeLookupText(option).includes(normalizedQuery))
+      ? options.filter((option) =>
+          normalizeLookupText(option).includes(normalizedQuery),
+        )
       : options;
 
     return ranked.slice(0, maxVisibleOptions).map((option) => ({
@@ -141,75 +86,20 @@ export function FkAutocomplete({
     }));
   }, [deferredQuery, maxVisibleOptions, options]);
 
-  const suggestions = isRemote ? remoteSuggestions : staticSuggestions;
-
-  const loadRemoteSuggestions = React.useEffectEvent(
-    async (query: string, signal: AbortSignal) => {
-      const params = (lookupParams ?? {}) as LookupParams;
-      const cacheKey = `${stableLookupParams}::${query}`;
-      const cached = cacheRef.current.get(cacheKey);
-
-      if (cached) {
-        React.startTransition(() => {
-          setRemoteSuggestions(cached);
-          setActiveIndex(cached.length > 0 ? 0 : -1);
-        });
-        return;
-      }
-
-      let nextSuggestions: FkAutocompleteSuggestion[] = [];
-
-      if (fetchSuggestions) {
-        nextSuggestions = await fetchSuggestions(query, signal);
-      } else if (lookupEndpoint) {
-        const response = await fetch(buildRemoteUrl(lookupEndpoint, query, params), {
-          method: "GET",
-          credentials: "same-origin",
-          cache: "no-store",
-          signal,
-        });
-
-        if (!response.ok) {
-          throw new Error(`Lookup failed with status ${response.status}`);
-        }
-
-        const payload = (await response.json()) as {
-          items?: FkAutocompleteSuggestion[];
-        };
-
-        nextSuggestions = payload.items ?? [];
-      }
-
-      const limited = nextSuggestions.slice(0, maxVisibleOptions);
-      cacheRef.current.set(cacheKey, limited);
-      React.startTransition(() => {
-        setRemoteSuggestions(limited);
-        setActiveIndex(limited.length > 0 ? 0 : -1);
-      });
-    },
-  );
+  const suggestions = isRemote ? remoteSuggestions : filteredOptions;
 
   React.useEffect(() => {
-    const nextLabel = String(selectedLabel ?? defaultValue ?? "");
-    const nextId =
-      selectedId !== null && selectedId !== undefined && String(selectedId).trim().length > 0
-        ? String(selectedId)
-        : parseTokenId(nextLabel);
-
-    setValue(nextLabel);
-    setSelectedHiddenValue(nextId);
-  }, [defaultValue, selectedId, selectedLabel]);
+    setValue(String(defaultValue ?? ""));
+  }, [defaultValue]);
 
   React.useEffect(() => {
     const onPointerDown = (event: MouseEvent) => {
       if (!rootRef.current) {
         return;
       }
-
       if (rootRef.current.contains(event.target as Node)) {
         return;
       }
-
       setIsOpen(false);
       setActiveIndex(-1);
     };
@@ -219,7 +109,7 @@ export function FkAutocomplete({
   }, []);
 
   React.useEffect(() => {
-    if (!isRemote || !isOpen) {
+    if (!isRemote || !isOpen || !lookupEndpoint) {
       return;
     }
 
@@ -234,24 +124,67 @@ export function FkAutocomplete({
     const controller = new AbortController();
     abortRef.current = controller;
 
+    const params = new URLSearchParams();
+    params.set("q", query);
+
+    Object.entries(lookupParams ?? {}).forEach(([key, currentValue]) => {
+      if (
+        currentValue === null ||
+        currentValue === undefined ||
+        String(currentValue).trim().length === 0
+      ) {
+        return;
+      }
+
+      params.set(key, String(currentValue));
+    });
+
+    const cacheKey = `${serializedLookupParams}::${query}`;
+    const cached = cacheRef.current.get(cacheKey);
+
+    if (cached) {
+      setRemoteSuggestions(cached);
+      setActiveIndex(cached.length > 0 ? 0 : -1);
+      return;
+    }
+
     const timeoutId = window.setTimeout(async () => {
       setIsLoading(true);
 
       try {
-        await loadRemoteSuggestions(query, controller.signal);
+        const response = await fetch(`${lookupEndpoint}?${params.toString()}`, {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error(`Lookup failed with status ${response.status}`);
+        }
+
+        const payload = (await response.json()) as {
+          items?: FkAutocompleteSuggestion[];
+        };
+
+        const nextSuggestions = (payload.items ?? []).slice(
+          0,
+          maxVisibleOptions,
+        );
+        cacheRef.current.set(cacheKey, nextSuggestions);
+        setRemoteSuggestions(nextSuggestions);
+        setActiveIndex(nextSuggestions.length > 0 ? 0 : -1);
       } catch (error) {
         if ((error as Error).name !== "AbortError") {
-          React.startTransition(() => {
-            setRemoteSuggestions([]);
-            setActiveIndex(-1);
-          });
+          setRemoteSuggestions([]);
+          setActiveIndex(-1);
         }
       } finally {
         if (!controller.signal.aborted) {
           setIsLoading(false);
         }
       }
-    }, 200);
+    }, 180);
 
     return () => {
       window.clearTimeout(timeoutId);
@@ -261,40 +194,25 @@ export function FkAutocomplete({
     deferredQuery,
     isOpen,
     isRemote,
-    loadRemoteSuggestions,
+    lookupEndpoint,
+    lookupParams,
     maxVisibleOptions,
     minQueryLength,
-    stableLookupParams,
+    serializedLookupParams,
   ]);
 
   const selectOption = React.useCallback(
     (option: FkAutocompleteSuggestion) => {
-      const nextId = String(option.id);
-
       setValue(option.label);
-      setSelectedHiddenValue(nextId);
       onValueChange?.(option.label);
-      onSelectionChange?.({
-        id: nextId,
-        label: option.label,
-      });
       setIsOpen(false);
       setActiveIndex(-1);
     },
-    [onSelectionChange, onValueChange],
+    [onValueChange],
   );
 
   return (
     <div ref={rootRef} className="relative">
-      {hiddenInputName ? (
-        <input
-          type="hidden"
-          name={hiddenInputName}
-          value={selectedHiddenValue ?? ""}
-          readOnly
-        />
-      ) : null}
-
       <Input
         {...props}
         value={value}
@@ -311,17 +229,8 @@ export function FkAutocomplete({
           onBlur?.(event);
         }}
         onChange={(event) => {
-          const nextValue = event.target.value;
-
-          setValue(nextValue);
-          if (selectedHiddenValue) {
-            setSelectedHiddenValue(null);
-          }
-          onValueChange?.(nextValue);
-          onSelectionChange?.({
-            id: null,
-            label: nextValue,
-          });
+          setValue(event.target.value);
+          onValueChange?.(event.target.value);
           setIsOpen(true);
           setActiveIndex(-1);
           onChange?.(event);
@@ -336,7 +245,11 @@ export function FkAutocomplete({
           } else if (event.key === "ArrowUp") {
             event.preventDefault();
             setActiveIndex((current) => Math.max(current - 1, 0));
-          } else if (event.key === "Enter" && isOpen && suggestions.length > 0) {
+          } else if (
+            event.key === "Enter" &&
+            isOpen &&
+            suggestions.length > 0
+          ) {
             event.preventDefault();
             const selected = suggestions[activeIndex >= 0 ? activeIndex : 0];
             if (selected) {

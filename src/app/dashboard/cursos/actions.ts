@@ -22,7 +22,8 @@ function isMissingObservacoesColumnError(message: string | undefined) {
   const normalized = (message ?? "").toLowerCase();
   return (
     normalized.includes("observacoes") &&
-    (normalized.includes("schema cache") || normalized.includes("does not exist"))
+    (normalized.includes("schema cache") ||
+      normalized.includes("does not exist"))
   );
 }
 
@@ -47,7 +48,7 @@ export async function createCurso(formData: FormData) {
     const fallback = await supabase.from("curso").insert({ nome });
     error = fallback.error;
     warningMessage =
-      "Curso cadastrado sem observação porque a coluna observacoes ainda não está no cache do Supabase. Aplique as migrations pendentes.";
+      "Curso cadastrado sem observação porque a coluna observações ainda não está no cache do Supabase. Aplique as migrations pendentes.";
   }
 
   if (error) {
@@ -55,7 +56,11 @@ export async function createCurso(formData: FormData) {
   }
 
   revalidate();
-  redirectWithFeedback(listPath, "message", warningMessage ?? "Curso cadastrado com sucesso.");
+  redirectWithFeedback(
+    listPath,
+    "message",
+    warningMessage ?? "Curso cadastrado com sucesso.",
+  );
 }
 
 export async function updateCurso(formData: FormData) {
@@ -100,7 +105,7 @@ export async function updateCurso(formData: FormData) {
       .eq("id_curso", idCurso);
     error = fallback.error;
     warningMessage =
-      "Curso atualizado sem observação porque a coluna observacoes ainda não está no cache do Supabase. Aplique as migrations pendentes.";
+      "Curso atualizado sem observação porque a coluna observações ainda não está no cache do Supabase. Aplique as migrations pendentes.";
   }
 
   if (error) {
@@ -108,7 +113,11 @@ export async function updateCurso(formData: FormData) {
   }
 
   revalidate();
-  redirectWithFeedback(listPath, "message", warningMessage ?? "Curso atualizado com sucesso.");
+  redirectWithFeedback(
+    listPath,
+    "message",
+    warningMessage ?? "Curso atualizado com sucesso.",
+  );
 }
 
 export async function deleteCurso(formData: FormData) {
@@ -127,7 +136,10 @@ export async function deleteCurso(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
-  const { error } = await supabase.from("curso").delete().eq("id_curso", idCurso);
+  const { error } = await supabase
+    .from("curso")
+    .delete()
+    .eq("id_curso", idCurso);
 
   if (error) {
     redirectWithFeedback(

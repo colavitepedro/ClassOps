@@ -1,4 +1,5 @@
-import { StockAddView } from "@/components/estoque/StockAddView";
+﻿import { StockAddView } from "@/components/estoque/StockAddView";
+import { requireTecnico } from "@/lib/auth";
 
 type SearchParams = Promise<{
   error?: string;
@@ -10,7 +11,9 @@ interface PageProps {
 }
 
 export default async function AddReagentePage({ searchParams }: PageProps) {
+  await requireTecnico();
   const params = await searchParams;
 
   return <StockAddView itemType="B" feedback={params} />;
 }
+

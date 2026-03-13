@@ -1,16 +1,16 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 
 import { buttonClassName } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { formatInAppTimeZone } from "@/lib/datetime";
 
 export function Topbar() {
-  const formatted = formatInAppTimeZone(new Date(), {
+  const today = new Date();
+  const formatted = new Intl.DateTimeFormat("pt-BR", {
     weekday: "long",
     day: "numeric",
     month: "long",
     year: "numeric",
-  });
+  }).format(today);
 
   return (
     <header className="sticky top-0 z-10 border-b border-[color:var(--color-border)] bg-[color:var(--color-surface)]/95 px-6 py-4 shadow-sm backdrop-blur md:px-10">

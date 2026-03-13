@@ -14,20 +14,17 @@ export async function runSupabaseRpc<TRow>(
   fn: string,
   args?: RpcArgs,
 ): Promise<RpcResult<TRow>> {
-  const { data, error } = await (supabase as never as {
-    rpc: (
-      name: string,
-      params?: RpcArgs,
-    ) => Promise<{ data: TRow[] | null; error: { message?: string } | null }>;
-  }).rpc(fn, args);
+  const { data, error } = await (
+    supabase as never as {
+      rpc: (
+        name: string,
+        params?: RpcArgs,
+      ) => Promise<{ data: TRow[] | null; error: { message?: string } | null }>;
+    }
+  ).rpc(fn, args);
 
   return {
     data: data ?? [],
     error: error?.message ?? null,
   };
-}
-
-export async function runServerRpc<TRow>(fn: string, args?: RpcArgs) {
-  const supabase = await createSupabaseServerClient();
-  return runSupabaseRpc<TRow>(supabase, fn, args);
 }

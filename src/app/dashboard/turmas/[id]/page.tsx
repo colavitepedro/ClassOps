@@ -7,12 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
+import { requireTecnico } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
-import {
-  getCursoLookupLabelById,
-  getDisciplinaLookupLabelById,
-  getProfessorLookupLabelById,
-} from "@/lib/lookups";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 import { updateTurma } from "../actions";
@@ -98,7 +94,7 @@ async function fetchTurmaWithColor(
   return {
     turma,
     warning:
-      "Cor da turma indisponivel no schema atual. Aplicando cor padrao ate rodar as migrations pendentes.",
+      "Cor da turma indisponível no schema atual. Aplicando cor padrão até rodar as migrations pendentes.",
     error: null as string | null,
   };
 }
@@ -107,31 +103,45 @@ export default async function EditTurmaPage({
   params,
   searchParams,
 }: EditTurmaPageProps) {
+  await requireTecnico();
   const resolvedParams = await params;
   const resolvedSearch = await searchParams;
   const idTurma = parseRouteId(resolvedParams.id);
   const supabase = await createSupabaseServerClient();
 
-  const turmaResponse = await fetchTurmaWithColor(supabase, idTurma);
+  const [
+    turmaResponse,
+    { data: cursos },
+    { data: disciplinas },
+    { data: professores },
+  ] = await Promise.all([
+    fetchTurmaWithColor(supabase, idTurma),
+    supabase.from("curso").select("id_curso, nome").order("nome"),
+    supabase.from("disciplina").select("id_disciplina, nome").order("nome"),
+    supabase.from("professor").select("id_prof, nome").order("nome"),
+  ]);
   const turma = turmaResponse.turma;
 
   if (!turma) {
     notFound();
   }
-  const mergedMessage = [resolvedSearch.message, turmaResponse.warning].filter(Boolean).join(" ");
+  const mergedMessage = [resolvedSearch.message, turmaResponse.warning]
+    .filter(Boolean)
+    .join(" ");
   const mergedError = resolvedSearch.error ?? turmaResponse.error ?? undefined;
 
   const selectedProfessorId = turma.turma_professor?.[0]?.id_prof
     ? String(turma.turma_professor[0].id_prof)
     : "";
-  const [selectedCursoLabel, selectedDisciplinaLabel, selectedProfessorLabel] =
-    await Promise.all([
-      getCursoLookupLabelById(turma.id_curso),
-      getDisciplinaLookupLabelById(turma.id_disciplina),
-      selectedProfessorId
-        ? getProfessorLookupLabelById(Number(selectedProfessorId))
-        : Promise.resolve(null),
-    ]);
+  const selectedCurso = cursos?.find(
+    (curso) => curso.id_curso === turma.id_curso,
+  );
+  const selectedDisciplina = disciplinas?.find(
+    (disciplina) => disciplina.id_disciplina === turma.id_disciplina,
+  );
+  const selectedProfessor = professores?.find(
+    (professor) => String(professor.id_prof) === selectedProfessorId,
+  );
 
   return (
     <div className="space-y-6">
@@ -142,7 +152,10 @@ export default async function EditTurmaPage({
         </h1>
       </div>
 
-      <FeedbackBanner error={mergedError} message={mergedMessage || undefined} />
+      <FeedbackBanner
+        error={mergedError}
+        message={mergedMessage || undefined}
+      />
 
       <Card className="max-w-xl p-5 sm:p-6">
         <ConfirmActionForm
@@ -157,36 +170,49 @@ export default async function EditTurmaPage({
           <div className="space-y-1">
             <FkAutocomplete
               name="curso_search"
-              hiddenInputName="id_curso"
-              selectedId={turma.id_curso}
-              selectedLabel={selectedCursoLabel}
-              lookupEndpoint="/api/lookups/cursos"
               aria-label="Curso"
+              defaultValue={
+                selectedCurso
+                  ? `${selectedCurso.nome} | #${selectedCurso.id_curso}`
+                  : ""
+              }
               placeholder="Digite o curso (nome ou #ID)"
+              options={(cursos ?? []).map(
+                (curso) => `${curso.nome} | #${curso.id_curso}`,
+              )}
               required
             />
           </div>
           <div className="space-y-1">
             <FkAutocomplete
               name="disciplina_search"
-              hiddenInputName="id_disciplina"
-              selectedId={turma.id_disciplina}
-              selectedLabel={selectedDisciplinaLabel}
-              lookupEndpoint="/api/lookups/disciplinas"
               aria-label="Disciplina"
+              defaultValue={
+                selectedDisciplina
+                  ? `${selectedDisciplina.nome} | #${selectedDisciplina.id_disciplina}`
+                  : ""
+              }
               placeholder="Digite a disciplina (nome ou #ID)"
+              options={(disciplinas ?? []).map(
+                (disciplina) =>
+                  `${disciplina.nome} | #${disciplina.id_disciplina}`,
+              )}
               required
             />
           </div>
           <div className="space-y-1">
             <FkAutocomplete
               name="professor_search"
-              hiddenInputName="id_prof"
-              selectedId={selectedProfessorId || null}
-              selectedLabel={selectedProfessorLabel}
-              lookupEndpoint="/api/lookups/professores"
               aria-label="Professor"
+              defaultValue={
+                selectedProfessor
+                  ? `${selectedProfessor.nome} | #${selectedProfessor.id_prof}`
+                  : ""
+              }
               placeholder="Digite o professor (opcional)"
+              options={(professores ?? []).map(
+                (professor) => `${professor.nome} | #${professor.id_prof}`,
+              )}
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -242,7 +268,8 @@ export default async function EditTurmaPage({
                 className="h-10 w-14 cursor-pointer rounded-md border border-[color:var(--color-border)] bg-transparent"
               />
               <p className="text-xs text-[color:var(--color-muted)]">
-                Essa cor sera aplicada automaticamente em todas as aulas da turma.
+                Essa cor será aplicada automaticamente em todas as aulas da
+                turma.
               </p>
             </div>
           </div>

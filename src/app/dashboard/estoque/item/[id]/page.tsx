@@ -5,7 +5,7 @@ import { BackLink } from "@/components/crud/BackLink";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icons";
-import { formatInAppTimeZone } from "@/lib/datetime";
+import { requireTecnico } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
 import { env } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
@@ -127,10 +127,10 @@ function formatDate(value: string) {
 }
 
 function formatDateTime(value: string) {
-  return formatInAppTimeZone(value, {
+  return new Intl.DateTimeFormat("pt-BR", {
     dateStyle: "short",
     timeStyle: "short",
-  });
+  }).format(new Date(value));
 }
 
 function itemTypeTag(tipo: TipoControle) {
@@ -219,6 +219,7 @@ export default async function EstoqueItemDetailPage({
   params,
   searchParams,
 }: EstoqueItemDetailPageProps) {
+  await requireTecnico();
   const resolvedParams = await params;
   const resolvedSearch = await searchParams;
   const idItem = parseRouteId(resolvedParams.id);

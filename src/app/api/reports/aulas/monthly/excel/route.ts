@@ -20,7 +20,9 @@ export async function GET(request: Request) {
 
   const session = await getCurrentTecnico();
   if (!session) {
-    return new Response("Unauthorized", { status: 401 });
+    return new Response("Sessão expirada. Faça login novamente.", {
+      status: 401,
+    });
   }
 
   const url = new URL(request.url);
@@ -38,7 +40,9 @@ export async function GET(request: Request) {
     periodoFim && /^\d{4}-\d{2}$/.test(periodoFim) ? periodoFim : null;
   const faixaInicio = inicioValido ?? mesValido;
   const faixaFim = fimValido ?? mesValido;
-  const customRange = Boolean(faixaInicio && faixaFim && faixaInicio !== faixaFim);
+  const customRange = Boolean(
+    faixaInicio && faixaFim && faixaInicio !== faixaFim,
+  );
 
   if (customRange) {
     const rangeReport = await getAgendaRangeReport({
@@ -73,7 +77,11 @@ export async function GET(request: Request) {
     ];
 
     list.getRow(1).font = { bold: true, name: "Calibri" };
-    list.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F6" } };
+    list.getRow(1).fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFF3F4F6" },
+    };
     list.getRow(1).alignment = { vertical: "middle" };
 
     const rows = [...rangeReport.aulas].sort((a, b) => {
@@ -87,9 +95,10 @@ export async function GET(request: Request) {
         data: formatDatePtBR(aula.data_aula),
         inicio: aula.inicio_aula.slice(0, 5),
         fim: aula.fim_aula.slice(0, 5),
-        mes: new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(
-          new Date(`${aula.data_aula}T00:00:00`),
-        ),
+        mes: new Intl.DateTimeFormat("pt-BR", {
+          month: "long",
+          year: "numeric",
+        }).format(new Date(`${aula.data_aula}T00:00:00`)),
         turma: aula.turma_label,
         professor: aula.professor_nome || "-",
         lab: aula.laboratorio_nome || "-",
@@ -103,7 +112,10 @@ export async function GET(request: Request) {
 
     const summary = workbook.addWorksheet("Resumo");
     summary.columns = [{ width: 64 }, { width: 90 }];
-    summary.addRow(["Período", `${rangeReport.rangeWindow.startMonthLabel} até ${rangeReport.rangeWindow.endMonthLabel}`]);
+    summary.addRow([
+      "Período",
+      `${rangeReport.rangeWindow.startMonthLabel} até ${rangeReport.rangeWindow.endMonthLabel}`,
+    ]);
     summary.addRow(["Total de aulas", String(rangeReport.aulas.length)]);
     summary.addRow(["Turma (filtro)", turma || "Todas"]);
     summary.addRow(["Laboratório (filtro)", lab || "Todos"]);
@@ -117,7 +129,10 @@ export async function GET(request: Request) {
     });
 
     const buffer = await workbook.xlsx.writeBuffer();
-    const body = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new Uint8Array(buffer);
+    const body =
+      buffer instanceof ArrayBuffer
+        ? new Uint8Array(buffer)
+        : new Uint8Array(buffer);
     const filename = `agenda-${rangeReport.rangeWindow.startMonthKey}-a-${rangeReport.rangeWindow.endMonthKey}.xlsx`;
 
     return new Response(body, {
@@ -164,9 +179,18 @@ export async function GET(request: Request) {
   weekDays.forEach((label, index) => {
     const cell = sheet.getCell(2, index + 1);
     cell.value = label;
-    cell.font = { bold: true, size: 11, name: "Calibri", color: { argb: "FF1F2937" } };
+    cell.font = {
+      bold: true,
+      size: 11,
+      name: "Calibri",
+      color: { argb: "FF1F2937" },
+    };
     cell.alignment = { horizontal: "center", vertical: "middle" };
-    cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F6" } };
+    cell.fill = {
+      type: "pattern",
+      pattern: "solid",
+      fgColor: { argb: "FFF3F4F6" },
+    };
     cell.border = {
       top: { style: "thin", color: { argb: "FFE5E7EB" } },
       left: { style: "thin", color: { argb: "FFE5E7EB" } },
@@ -199,7 +223,11 @@ export async function GET(request: Request) {
 
       if (day < 1 || day > report.monthWindow.daysInMonth) {
         cell.value = "";
-        cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF9FAFB" } };
+        cell.fill = {
+          type: "pattern",
+          pattern: "solid",
+          fgColor: { argb: "FFF9FAFB" },
+        };
         continue;
       }
 
@@ -208,7 +236,9 @@ export async function GET(request: Request) {
 
       const lines = dayAulas.map((aula) => {
         const start = aula.inicio_aula.slice(0, 5);
-        const labName = aula.laboratorio_nome ? ` @ ${aula.laboratorio_nome}` : "";
+        const labName = aula.laboratorio_nome
+          ? ` @ ${aula.laboratorio_nome}`
+          : "";
         return `${start} ${aula.turma_label}${labName}`;
       });
 
@@ -242,7 +272,11 @@ export async function GET(request: Request) {
   ];
 
   list.getRow(1).font = { bold: true, name: "Calibri" };
-  list.getRow(1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F6" } };
+  list.getRow(1).fill = {
+    type: "pattern",
+    pattern: "solid",
+    fgColor: { argb: "FFF3F4F6" },
+  };
   list.getRow(1).alignment = { vertical: "middle" };
 
   report.aulas.forEach((aula) => {
@@ -269,7 +303,10 @@ export async function GET(request: Request) {
   }
 
   const buffer = await workbook.xlsx.writeBuffer();
-  const body = buffer instanceof ArrayBuffer ? new Uint8Array(buffer) : new Uint8Array(buffer);
+  const body =
+    buffer instanceof ArrayBuffer
+      ? new Uint8Array(buffer)
+      : new Uint8Array(buffer);
   const filename = `agenda-${report.monthWindow.monthKey}.xlsx`;
 
   return new Response(body, {

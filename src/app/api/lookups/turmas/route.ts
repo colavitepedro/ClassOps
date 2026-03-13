@@ -1,14 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 
+import { getCurrentTecnico } from "@/lib/auth";
 import {
-  formatTurmaLookupLabel,
+  formatTurmaLookupValue,
+  parseLookupLimit,
   type LookupSuggestion,
 } from "@/lib/lookups";
-import {
-  getLookupRouteContext,
-  lookupJson,
-  parseLookupLimit,
-} from "@/lib/lookups-api";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { runSupabaseRpc } from "@/lib/supabase/rpc";
 
 export const dynamic = "force-dynamic";
@@ -24,20 +22,18 @@ type LookupTurmaRow = {
 };
 
 export async function GET(request: NextRequest) {
-  const { response, supabase } = await getLookupRouteContext();
-  if (response || !supabase) {
-    return response as NextResponse;
+  const session = await getCurrentTecnico();
+  if (!session) {
+    return NextResponse.json({ error: "Não autenticado." }, { status: 401 });
   }
 
-  const searchParams = request.nextUrl.searchParams;
-  const query = searchParams.get("q");
-  const limit = parseLookupLimit(searchParams.get("limit"));
+  const supabase = await createSupabaseServerClient();
   const { data, error } = await runSupabaseRpc<LookupTurmaRow>(
     supabase,
     "lookup_turmas",
     {
-      p_query: query,
-      p_limit: limit,
+      p_query: request.nextUrl.searchParams.get("q"),
+      p_limit: parseLookupLimit(request.nextUrl.searchParams.get("limit")),
     },
   );
 
@@ -48,7 +44,7 @@ export async function GET(request: NextRequest) {
   const items: LookupSuggestion[] = data.map((row) => ({
     id: row.id_turma,
     label:
-      formatTurmaLookupLabel({
+      formatTurmaLookupValue({
         id_turma: row.id_turma,
         codigo_turma: row.codigo_turma,
         ano: row.ano,
@@ -58,9 +54,8 @@ export async function GET(request: NextRequest) {
         turma_professor: row.professor_nome
           ? [{ professor: { nome: row.professor_nome } }]
           : null,
-      }) ?? `Turma #${row.id_turma}`,
-    meta: `#${row.id_turma}`,
+      }) ?? `Turma | #${row.id_turma}`,
   }));
 
-  return lookupJson(items);
+  return NextResponse.json({ items });
 }

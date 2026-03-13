@@ -1,4 +1,3 @@
-import { cache } from "react";
 import { redirect } from "next/navigation";
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -11,33 +10,25 @@ type TecnicoAuth = {
   is_admin: boolean;
 };
 
-const getAuthenticatedContext = cache(async () => {
+export async function getCurrentUser() {
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.getUser();
 
-  if (error || !data.user) {
+  if (error) {
     return null;
   }
 
-  return {
-    supabase,
-    user: data.user,
-  };
-});
+  return data.user ?? null;
+}
 
-export const getCurrentUser = cache(async () => {
-  const session = await getAuthenticatedContext();
-  return session?.user ?? null;
-});
+export async function getCurrentTecnico() {
+  const user = await getCurrentUser();
 
-export const getCurrentTecnico = cache(async () => {
-  const session = await getAuthenticatedContext();
-
-  if (!session) {
+  if (!user) {
     return null;
   }
 
-  const { supabase, user } = session;
+  const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase
     .from("tecnico")
     .select("id_tec, nome_tec, auth_user_id, ativo, is_admin")
@@ -50,7 +41,7 @@ export const getCurrentTecnico = cache(async () => {
   }
 
   return { user, tecnico: data as TecnicoAuth };
-});
+}
 
 export async function requireTecnico() {
   const session = await getCurrentTecnico();
