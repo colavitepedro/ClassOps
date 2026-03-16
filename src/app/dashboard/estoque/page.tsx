@@ -296,16 +296,22 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
       <FeedbackBanner error={mergedError} message={params.message} />
 
       <Card className="overflow-hidden border-[color:var(--color-border-strong)] p-6 sm:p-7">
-        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
-          <div className="space-y-3.5">
-            <div className="space-y-1.5">
-              <h2 className="text-xl font-semibold text-[color:var(--color-fg)]">
-                Operações de estoque
-              </h2>
-              <p className="text-sm text-[color:var(--color-muted)]">
-                Escolha a visão do módulo e mantenha um laboratório definido para alterações.
+        <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.92fr)]">
+          <div className="space-y-5">
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[color:var(--color-muted)]">
+                Módulo de estoque
               </p>
+              <div className="space-y-1.5">
+                <h2 className="text-xl font-semibold text-[color:var(--color-fg)]">
+                  Operações de estoque
+                </h2>
+                <p className="max-w-2xl text-sm text-[color:var(--color-muted)]">
+                  Consulte saldos, acompanhe movimentações e acesse os principais fluxos do laboratório certo.
+                </p>
+              </div>
             </div>
+
             <div className="flex flex-wrap gap-2.5">
               {([
                 ["overview", "Visão geral"],
@@ -321,7 +327,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                   })}
                   className={`inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2.5 text-sm font-semibold transition ${
                     tab === tabValue
-                      ? "border-[color:var(--color-accent)] bg-[color:var(--color-accent)]/10 text-[color:var(--color-accent)]"
+                      ? "border-[color:var(--color-accent)] bg-[color:var(--color-accent)]/10 text-[color:var(--color-accent)] shadow-sm"
                       : "border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-fg)] hover:bg-[color:var(--color-surface-muted)]"
                   }`}
                 >
@@ -329,28 +335,73 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                 </Link>
               ))}
             </div>
+
+            <form
+              action="/dashboard/estoque"
+              method="get"
+              className="grid gap-3 rounded-[var(--radius-xl)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] p-4 sm:grid-cols-[minmax(260px,1fr)_auto] sm:items-end"
+            >
+              <input type="hidden" name="tab" value={tab} />
+              {stockNavigationParams?.op_lab ? (
+                <input type="hidden" name="op_lab" value={stockNavigationParams.op_lab} />
+              ) : null}
+              <label className="space-y-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
+                Laboratório da visualização
+                <select
+                  name="lab"
+                  defaultValue={
+                    activeLab === "all"
+                      ? "all"
+                      : selectedLabId
+                        ? String(selectedLabId)
+                        : ""
+                  }
+                  className="h-12 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm font-medium text-[color:var(--color-fg)] shadow-sm"
+                >
+                  {isAdmin && tab === "overview" ? (
+                    <option value="all">Todos os laboratórios acessíveis</option>
+                  ) : null}
+                  {labs.map((lab) => (
+                    <option key={lab.id_lab} value={lab.id_lab}>
+                      {getStockLabLabel(lab)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button type="submit" variant="secondary" className="h-12 px-5 sm:self-end">
+                Atualizar visão
+              </Button>
+            </form>
           </div>
 
-          <div className="rounded-[var(--radius-xl)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] p-4 sm:p-5">
-            <div className="space-y-1.5">
-              <h3 className="text-sm font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-                Cadastros e alterações
-              </h3>
-              <p className="text-sm text-[color:var(--color-fg)]">
-                {operationLab
-                  ? `As ações abaixo serão aplicadas em ${operationLabLabel}.`
-                  : "Selecione um laboratório acessível para liberar as ações de estoque."}
-              </p>
+          <section className="rounded-[calc(var(--radius-xl)+4px)] border border-[color:var(--tone-info-border)] bg-[linear-gradient(180deg,rgba(217,239,255,0.8),rgba(248,250,252,0.98))] p-5 shadow-[0_18px_35px_rgba(15,23,42,0.08)]">
+            <div className="flex items-start gap-3">
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[color:var(--tone-info-border)] bg-[color:var(--color-surface)] text-[color:var(--tone-info-fg)] shadow-sm">
+                <Icons.box className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 space-y-1.5">
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[color:var(--tone-info-fg)]/80">
+                  Cadastros e alterações
+                </p>
+                <h3 className="text-lg font-semibold leading-tight text-[color:var(--color-fg)]">
+                  {operationLabLabel}
+                </h3>
+                <p className="text-sm text-[color:var(--color-muted)]">
+                  {operationLab
+                    ? "Os atalhos abaixo já entram no fluxo de cadastro com esse laboratório."
+                    : "Selecione um laboratório acessível para liberar os atalhos de cadastro."}
+                </p>
+              </div>
             </div>
 
-            <form method="get" className="mt-4 space-y-3.5">
+            <form method="get" className="mt-5 space-y-4">
               {activeLab === "all" ? (
                 <label className="space-y-2 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-                  Laboratório da operação
+                  Laboratório para alterações
                   <select
                     name="lab"
                     defaultValue={operationLabId ? String(operationLabId) : ""}
-                    className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm font-medium text-[color:var(--color-fg)] shadow-sm"
+                    className="h-12 w-full rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--color-surface)] px-4 text-sm font-medium text-[color:var(--color-fg)] shadow-sm"
                     disabled={noLabsAvailable}
                   >
                     {labs.map((lab) => (
@@ -361,87 +412,61 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
                   </select>
                 </label>
               ) : (
-                <>
-                  {selectedLabId ? (
-                    <input type="hidden" name="lab" value={selectedLabId} />
-                  ) : null}
-                  <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-4 py-3 text-sm text-[color:var(--tone-info-fg)]">
-                    Laboratório da operação:{" "}
-                    <strong className="font-semibold">{operationLabLabel}</strong>
-                  </div>
-                </>
+                <input type="hidden" name="lab" value={operationLabId ?? ""} />
               )}
 
-              <div className="grid gap-2.5 sm:grid-cols-3">
+              <div className="grid gap-3 sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
                 <button
                   type="submit"
                   formAction="/dashboard/estoque/adicionar/consumivel"
-                  className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-lg)] border px-4 py-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-55 ${subtleBlueButtonClass}`}
+                  className={`group inline-flex min-h-[72px] items-center justify-start gap-3 rounded-[var(--radius-xl)] border px-4 py-3 text-left text-sm font-semibold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-55 ${subtleBlueButtonClass}`}
                   disabled={!operationLabId}
                 >
-                  <Icons.check className="h-4 w-4" aria-hidden="true" />
-                  Consumível
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[color:var(--tone-info-border)] bg-[color:var(--color-surface)] text-[color:var(--tone-info-fg)]">
+                    <Icons.check className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="space-y-0.5">
+                    <span className="block">Consumível</span>
+                    <span className="block text-xs font-medium text-[color:var(--tone-info-fg)]/80">
+                      Novo item
+                    </span>
+                  </span>
                 </button>
                 <button
                   type="submit"
                   formAction="/dashboard/estoque/adicionar/reagente"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm font-semibold text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)] disabled:cursor-not-allowed disabled:opacity-55"
+                  className="group inline-flex min-h-[72px] items-center justify-start gap-3 rounded-[var(--radius-xl)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-left text-sm font-semibold text-[color:var(--color-fg)] shadow-sm transition hover:border-[color:var(--tone-info-border)] hover:bg-[color:var(--color-surface-muted)] disabled:cursor-not-allowed disabled:opacity-55"
                   disabled={!operationLabId}
                 >
-                  <Icons.flask className="h-4 w-4" aria-hidden="true" />
-                  Reagente
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-fg)]">
+                    <Icons.flask className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="space-y-0.5">
+                    <span className="block">Reagente</span>
+                    <span className="block text-xs font-medium text-[color:var(--color-muted)]">
+                      Novo item
+                    </span>
+                  </span>
                 </button>
                 <button
                   type="submit"
                   formAction="/dashboard/estoque/adicionar/equipamento"
-                  className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm font-semibold text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)] disabled:cursor-not-allowed disabled:opacity-55"
+                  className="group inline-flex min-h-[72px] items-center justify-start gap-3 rounded-[var(--radius-xl)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-left text-sm font-semibold text-[color:var(--color-fg)] shadow-sm transition hover:border-[color:var(--tone-info-border)] hover:bg-[color:var(--color-surface-muted)] disabled:cursor-not-allowed disabled:opacity-55"
                   disabled={!operationLabId}
                 >
-                  <Icons.box className="h-4 w-4" aria-hidden="true" />
-                  Equipamento
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-fg)]">
+                    <Icons.box className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <span className="space-y-0.5">
+                    <span className="block">Equipamento</span>
+                    <span className="block text-xs font-medium text-[color:var(--color-muted)]">
+                      Novo item
+                    </span>
+                  </span>
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-
-        <div className="mt-6 grid gap-4 xl:grid-cols-[minmax(260px,1fr)_auto] xl:items-end">
-          <form
-            action="/dashboard/estoque"
-            method="get"
-            className="grid gap-2.5 sm:grid-cols-[minmax(260px,1fr)_auto]"
-          >
-            <input type="hidden" name="tab" value={tab} />
-            {stockNavigationParams?.op_lab ? (
-              <input type="hidden" name="op_lab" value={stockNavigationParams.op_lab} />
-            ) : null}
-            <label className="space-y-2.5 text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
-              Laboratório da visualização
-              <select
-                name="lab"
-                defaultValue={
-                  activeLab === "all"
-                    ? "all"
-                    : selectedLabId
-                      ? String(selectedLabId)
-                      : ""
-                }
-                className="h-11 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm font-medium text-[color:var(--color-fg)] shadow-sm"
-              >
-                {isAdmin && tab === "overview" ? (
-                  <option value="all">Todos os laboratórios acessíveis</option>
-                ) : null}
-                {labs.map((lab) => (
-                  <option key={lab.id_lab} value={lab.id_lab}>
-                    {getStockLabLabel(lab)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <Button type="submit" variant="secondary" className="h-11 px-5 sm:self-end">
-              Atualizar visão
-            </Button>
-          </form>
+          </section>
         </div>
       </Card>
 
