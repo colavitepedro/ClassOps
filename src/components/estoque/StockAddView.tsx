@@ -141,7 +141,7 @@ export function StockAddView({
                 return (
                   <Link
                     key={typeKey}
-                    href={typeData.route}
+                    href={`${typeData.route}?lab=${labId}`}
                     className={cn(
                       "flex items-center gap-2 rounded-[var(--radius-lg)] border px-3 py-2 text-sm transition",
                       active

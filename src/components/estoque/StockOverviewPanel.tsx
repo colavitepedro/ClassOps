@@ -19,9 +19,12 @@ import { buildStockHref, type StockLabValue } from "@/lib/estoque";
 
 interface StockOverviewPanelProps {
   activeLab: StockLabValue | null;
-  firstLabId: number | null;
-  selectedLabId: number | null;
-  selectedLabLabel: string;
+  operationLabId: number | null;
+  operationLabLabel: string;
+  overviewTargetLabId: number | null;
+  stockNavigationParams?: {
+    op_lab: number;
+  };
   summary: Pick<
     OverviewRow,
     | "item_count"
@@ -43,15 +46,36 @@ function detailHref(idItem: number, lab: number, from: string) {
 
 export function StockOverviewPanel({
   activeLab,
-  firstLabId,
-  selectedLabId,
-  selectedLabLabel,
+  operationLabId,
+  operationLabLabel,
+  overviewTargetLabId,
+  stockNavigationParams,
   summary,
   alerts,
   recentRows,
   buttonClassName,
   registerMovimentacaoEstoque,
 }: StockOverviewPanelProps) {
+  const overviewHref = buildStockHref({
+    tab: "overview",
+    lab: activeLab,
+    params: stockNavigationParams,
+  });
+  const balanceHref = overviewTargetLabId
+    ? buildStockHref({
+        tab: "balances",
+        lab: overviewTargetLabId,
+        params: stockNavigationParams,
+      })
+    : null;
+  const movementsHref = overviewTargetLabId
+    ? buildStockHref({
+        tab: "movements",
+        lab: overviewTargetLabId,
+        params: stockNavigationParams,
+      })
+    : null;
+
   return (
     <>
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -68,11 +92,7 @@ export function StockOverviewPanel({
         <MetricCard
           title="Laboratórios"
           value={String(summary.labs_count ?? 0)}
-          hint={
-            activeLab === "all"
-              ? "Visão consolidada"
-              : "Laboratório ativo"
-          }
+          hint={activeLab === "all" ? "Visão consolidada" : "Laboratório ativo"}
           emphasis="info"
         />
         <MetricCard
@@ -96,15 +116,14 @@ export function StockOverviewPanel({
               <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
                 Alertas de reposição
               </h2>
-              <Link
-                href={buildStockHref({
-                  tab: "balances",
-                  lab: selectedLabId ?? firstLabId,
-                })}
-                className="inline-flex min-h-10 items-center rounded-full border border-[color:var(--color-border)] px-4 py-2 text-sm font-medium text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
-              >
-                Ver consulta
-              </Link>
+              {balanceHref ? (
+                <Link
+                  href={balanceHref}
+                  className="inline-flex min-h-10 items-center rounded-full border border-[color:var(--color-border)] px-4 py-2 text-sm font-medium text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
+                >
+                  Ver consulta
+                </Link>
+              ) : null}
             </div>
 
             {alerts.length > 0 ? (
@@ -142,11 +161,7 @@ export function StockOverviewPanel({
 
                         {row.id_item && row.id_lab ? (
                           <Link
-                            href={detailHref(
-                              row.id_item,
-                              row.id_lab,
-                              buildStockHref({ tab: "overview", lab: activeLab }),
-                            )}
+                            href={detailHref(row.id_item, row.id_lab, overviewHref)}
                             className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[color:var(--color-border)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
                           >
                             <Icons.eye className="h-4 w-4" aria-hidden="true" />
@@ -169,20 +184,22 @@ export function StockOverviewPanel({
             )}
           </Card>
 
-          {selectedLabId ? (
+          {operationLabId ? (
             <Card className="p-6 sm:p-7">
-              <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-                Registrar movimentação
-              </h2>
+              <div className="space-y-1.5">
+                <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+                  Registrar movimentação
+                </h2>
+                <p className="text-sm text-[color:var(--color-muted)]">
+                  Operação ativa em {operationLabLabel}.
+                </p>
+              </div>
               <StockMovementForm
                 action={registerMovimentacaoEstoque}
                 buttonClassName={buttonClassName}
-                labId={selectedLabId}
-                labLabel={selectedLabLabel}
-                returnTo={buildStockHref({
-                  tab: "overview",
-                  lab: selectedLabId,
-                })}
+                labId={operationLabId}
+                labLabel={operationLabLabel}
+                returnTo={overviewHref}
               />
             </Card>
           ) : (
@@ -191,7 +208,7 @@ export function StockOverviewPanel({
                 Registrar movimentação
               </h2>
               <p className="mt-3 text-sm text-[color:var(--color-muted)]">
-                Selecione um laboratório.
+                Nenhum laboratório acessível disponível para alterações.
               </p>
             </Card>
           )}
@@ -202,15 +219,14 @@ export function StockOverviewPanel({
             <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
               Últimas movimentações
             </h2>
-            <Link
-              href={buildStockHref({
-                tab: "movements",
-                lab: selectedLabId ?? firstLabId,
-              })}
-              className="inline-flex min-h-10 items-center rounded-full border border-[color:var(--color-border)] px-4 py-2 text-sm font-medium text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
-            >
-              Ver histórico
-            </Link>
+            {movementsHref ? (
+              <Link
+                href={movementsHref}
+                className="inline-flex min-h-10 items-center rounded-full border border-[color:var(--color-border)] px-4 py-2 text-sm font-medium text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
+              >
+                Ver histórico
+              </Link>
+            ) : null}
           </div>
 
           {recentRows.length > 0 ? (
@@ -233,7 +249,8 @@ export function StockOverviewPanel({
                           {row.nome_item}
                         </h3>
                         <p className="text-sm text-[color:var(--color-muted)]">
-                          {row.nome_lab ?? "-"} · {formatDateTime(row.data_movimentacao)} · {row.tecnico_nome ?? "-"}
+                          {row.nome_lab ?? "-"} · {formatDateTime(row.data_movimentacao)} ·{" "}
+                          {row.tecnico_nome ?? "-"}
                         </p>
                       </div>
                       <div className="flex flex-wrap gap-2.5">

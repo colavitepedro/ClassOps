@@ -2,8 +2,9 @@ import { redirect } from "next/navigation";
 
 import { StockAddView } from "@/components/estoque/StockAddView";
 import { requireTecnico } from "@/lib/auth";
-import { buildStockHref, parseStockLabValue } from "@/lib/estoque";
-import { getLaboratorioLookupLabelById } from "@/lib/lookups";
+import { buildStockHref } from "@/lib/estoque";
+
+import { resolveAccessibleStockLab } from "../resolveAccessibleStockLab";
 
 type SearchParams = Promise<{
   error?: string;
@@ -18,30 +19,33 @@ interface PageProps {
 export default async function AddReagentePage({ searchParams }: PageProps) {
   await requireTecnico();
   const params = await searchParams;
-  const lab = parseStockLabValue(params.lab);
+  const { labId, labLabel, shouldRedirect } = await resolveAccessibleStockLab(
+    params.lab,
+  );
 
-  if (typeof lab !== "number") {
+  if (!labId) {
     redirect(
       buildStockHref({
         tab: "overview",
-        lab,
         params: {
-          error: "Selecione um laboratório específico antes de cadastrar itens.",
+          error: "Nenhum laboratório acessível para cadastro de itens.",
         },
       }),
     );
   }
 
-  const labLabel = await getLaboratorioLookupLabelById(lab);
+  if (shouldRedirect) {
+    redirect(`/dashboard/estoque/adicionar/reagente?lab=${labId}`);
+  }
 
   return (
     <StockAddView
       itemType="B"
-      labId={lab}
+      labId={labId}
       labLabel={labLabel}
       feedback={params}
-      backHref={buildStockHref({ tab: "overview", lab })}
-      returnTo={buildStockHref({ tab: "balances", lab })}
+      backHref={buildStockHref({ tab: "overview", lab: labId })}
+      returnTo={buildStockHref({ tab: "balances", lab: labId })}
     />
   );
 }
