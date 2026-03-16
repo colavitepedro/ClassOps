@@ -1,4 +1,4 @@
-﻿"use server";
+"use server";
 
 import { revalidatePath } from "next/cache";
 
@@ -7,19 +7,46 @@ import {
   asNonEmptyString,
   asOptionalString,
   asPositiveInt,
+  parseIdTokenFromLookup,
   redirectWithFeedback,
 } from "@/lib/dashboard";
 import { resolveLookupId } from "@/lib/fk-lookup";
-import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { runSupabaseRpc } from "@/lib/supabase/rpc";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 const listPath = "/dashboard/aulas";
 
-function revalidate() {
+type TipoControle = "A" | "B" | "C";
+
+type AulaMaterialOperationalRow = {
+  id_item: number;
+  nome_item: string;
+  unidade_medida: string;
+  tipo_controle: TipoControle;
+  qtd_planejada: number | string;
+  qtd_usada: number | string;
+  qtd_sincronizada: number | string;
+  saldo_atual_lab: number | string;
+  divergencia: number | string;
+};
+
+type SyncAulaStockRow = {
+  id_item: number;
+  delta_aplicado: number | string;
+  movimento_gerado: number;
+  acao: string;
+};
+
+function revalidate(idAula?: number) {
   revalidatePath("/dashboard");
   revalidatePath(listPath);
   revalidatePath("/dashboard/estoque");
   revalidatePath("/dashboard/estoque/consulta");
+
+  if (idAula) {
+    revalidatePath(`${listPath}/${idAula}`);
+    revalidatePath(`${listPath}/${idAula}/editar`);
+  }
 }
 
 function validateTimeRange(inicio: string, fim: string, path: string) {
@@ -43,6 +70,75 @@ function isMissingColorColumnError(message: string | undefined) {
 function normalizeHexColor(value: string | null | undefined, fallback = "#111111") {
   const parsed = String(value ?? "").trim().toUpperCase();
   return /^#[0-9A-F]{6}$/.test(parsed) ? parsed : fallback;
+}
+
+function aulaDetailPath(idAula: number, monthKey?: string | null) {
+  if (monthKey && /^\d{4}-\d{2}$/.test(monthKey)) {
+    return `${listPath}/${idAula}?mes=${monthKey}`;
+  }
+
+  return `${listPath}/${idAula}`;
+}
+
+function parseNonNegativeDecimal(value: FormDataEntryValue | null, field: string) {
+  const raw = String(value ?? "").trim().replace(",", ".");
+  if (!raw) {
+    return 0;
+  }
+
+  const parsed = Number(raw);
+  if (!Number.isFinite(parsed) || parsed < 0) {
+    throw new Error(`Valor inválido para ${field}.`);
+  }
+
+  return parsed;
+}
+
+function parseOptionalLookupId(value: FormDataEntryValue | null, field: string) {
+  const raw = asOptionalString(value);
+  if (!raw) {
+    return null;
+  }
+
+  if (/^\d+$/.test(raw)) {
+    return asPositiveInt(raw, field);
+  }
+
+  const tokenId = parseIdTokenFromLookup(raw);
+  if (tokenId) {
+    return tokenId;
+  }
+
+  throw new Error(`Valor inválido para ${field}.`);
+}
+
+function toNumber(value: number | string | null | undefined) {
+  return Number(value ?? 0);
+}
+
+function hasPendingStockSync(rows: AulaMaterialOperationalRow[]) {
+  return rows.some((row) => Math.abs(toNumber(row.divergencia)) > 0.0001);
+}
+
+function hasStockSyncHistory(rows: AulaMaterialOperationalRow[]) {
+  return rows.some((row) => Math.abs(toNumber(row.qtd_sincronizada)) > 0.0001);
+}
+
+async function loadAulaMaterialRows(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  idAula: number,
+) {
+  const result = await runSupabaseRpc<AulaMaterialOperationalRow>(
+    supabase,
+    "list_aula_item_operacional",
+    { p_id_aula: idAula },
+  );
+
+  if (result.error) {
+    throw new Error(result.error);
+  }
+
+  return result.data;
 }
 
 async function resolveTurmaColor(
@@ -74,7 +170,10 @@ async function resolveTurmaColor(
     .limit(1)
     .maybeSingle();
 
-  if (fallbackFromAula.error && !isMissingColorColumnError(fallbackFromAula.error.message)) {
+  if (
+    fallbackFromAula.error &&
+    !isMissingColorColumnError(fallbackFromAula.error.message)
+  ) {
     throw new Error(fallbackFromAula.error.message);
   }
 
@@ -196,7 +295,9 @@ export async function createAula(formData: FormData) {
   redirectWithFeedback(
     `${listPath}?mes=${targetMonth}`,
     "message",
-    warnings.length ? `Aula cadastrada com sucesso. ${warnings.join(" ")}` : "Aula cadastrada com sucesso.",
+    warnings.length
+      ? `Aula cadastrada com sucesso. ${warnings.join(" ")}`
+      : "Aula cadastrada com sucesso.",
   );
 }
 
@@ -263,6 +364,35 @@ export async function updateAula(formData: FormData) {
     redirectWithFeedback(editPath, "error", "Informe turma e laboratório.");
   }
 
+  const { data: currentAula, error: currentError } = await supabase
+    .from("aula")
+    .select("id_lab")
+    .eq("id_aula", idAula)
+    .maybeSingle();
+
+  if (currentError || !currentAula) {
+    redirectWithFeedback(editPath, "error", "Aula não encontrada.");
+  }
+
+  if (currentAula.id_lab !== idLab) {
+    try {
+      const materialRows = await loadAulaMaterialRows(supabase, idAula);
+      if (hasPendingStockSync(materialRows) || hasStockSyncHistory(materialRows)) {
+        redirectWithFeedback(
+          editPath,
+          "error",
+          "Não é possível trocar o laboratório de uma aula com histórico ou pendência de sincronização de estoque.",
+        );
+      }
+    } catch (error) {
+      redirectWithFeedback(
+        editPath,
+        "error",
+        error instanceof Error ? error.message : "Não foi possível validar o estado de estoque da aula.",
+      );
+    }
+  }
+
   try {
     const turmaColor = await resolveTurmaColor(supabase, idTurma);
     corHex = turmaColor.corHex;
@@ -315,12 +445,197 @@ export async function updateAula(formData: FormData) {
     redirectWithFeedback(editPath, "error", error.message);
   }
 
-  revalidate();
+  revalidate(idAula);
   const targetMonth = monthFromDate(dataAula);
   redirectWithFeedback(
     `${listPath}?mes=${targetMonth}`,
     "message",
-    warnings.length ? `Aula atualizada com sucesso. ${warnings.join(" ")}` : "Aula atualizada com sucesso.",
+    warnings.length
+      ? `Aula atualizada com sucesso. ${warnings.join(" ")}`
+      : "Aula atualizada com sucesso.",
+  );
+}
+
+export async function saveAulaMateriais(formData: FormData) {
+  await requireTecnico();
+
+  let idAula = 0;
+  try {
+    idAula = asPositiveInt(formData.get("id_aula"), "aula");
+  } catch (error) {
+    redirectWithFeedback(
+      listPath,
+      "error",
+      error instanceof Error ? error.message : "Aula inválida.",
+    );
+  }
+
+  const monthKey = asOptionalString(formData.get("mes"));
+  const redirectPath = aulaDetailPath(idAula, monthKey);
+  const rawItemIds = formData.getAll("id_item[]");
+  const rawQtdPlanejada = formData.getAll("qtd_planejada[]");
+  const rawQtdUsada = formData.getAll("qtd_usada[]");
+
+  if (
+    rawItemIds.length !== rawQtdPlanejada.length ||
+    rawItemIds.length !== rawQtdUsada.length
+  ) {
+    redirectWithFeedback(
+      redirectPath,
+      "error",
+      "Os dados de materiais da aula chegaram incompletos.",
+    );
+  }
+
+  const parsedRows: Array<{
+    id_item: number;
+    qtd_planejada: number;
+    qtd_usada: number;
+  }> = [];
+  const seenItems = new Set<number>();
+
+  try {
+    rawItemIds.forEach((rawItemId, index) => {
+      const qtdPlanejada = parseNonNegativeDecimal(
+        rawQtdPlanejada[index] ?? null,
+        `quantidade planejada da linha ${index + 1}`,
+      );
+      const qtdUsada = parseNonNegativeDecimal(
+        rawQtdUsada[index] ?? null,
+        `quantidade usada da linha ${index + 1}`,
+      );
+      const itemId = parseOptionalLookupId(rawItemId, "item");
+
+      if (!itemId) {
+        if (qtdPlanejada === 0 && qtdUsada === 0) {
+          return;
+        }
+
+        throw new Error(`Selecione um item válido na linha ${index + 1}.`);
+      }
+
+      if (seenItems.has(itemId)) {
+        throw new Error("Não repita o mesmo item mais de uma vez na aula.");
+      }
+
+      seenItems.add(itemId);
+      parsedRows.push({
+        id_item: itemId,
+        qtd_planejada: qtdPlanejada,
+        qtd_usada: qtdUsada,
+      });
+    });
+  } catch (error) {
+    redirectWithFeedback(
+      redirectPath,
+      "error",
+      error instanceof Error ? error.message : "Dados de materiais inválidos.",
+    );
+  }
+
+  if (parsedRows.length === 0) {
+    redirectWithFeedback(
+      redirectPath,
+      "message",
+      "Nenhum material foi alterado nesta aula.",
+    );
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const itemIds = parsedRows.map((row) => row.id_item);
+  const { data: items, error: itemError } = await supabase
+    .from("item_estoque")
+    .select("id_item, nome_item, tipo_controle")
+    .in("id_item", itemIds);
+
+  if (itemError || !items) {
+    redirectWithFeedback(
+      redirectPath,
+      "error",
+      itemError?.message ?? "Não foi possível validar os itens informados.",
+    );
+  }
+
+  const itemMap = new Map(items.map((item) => [item.id_item, item]));
+  for (const row of parsedRows) {
+    const item = itemMap.get(row.id_item);
+    if (!item) {
+      redirectWithFeedback(
+        redirectPath,
+        "error",
+        `O item #${row.id_item} não foi encontrado.`,
+      );
+    }
+
+    if (item.tipo_controle === "A" && (row.qtd_planejada > 0 || row.qtd_usada > 0)) {
+      redirectWithFeedback(
+        redirectPath,
+        "error",
+        `O item "${item.nome_item}" é equipamento e não pode entrar na grade de consumo da aula.`,
+      );
+    }
+  }
+
+  const { error } = await supabase.from("aula_item").upsert(
+    parsedRows.map((row) => ({
+      id_aula: idAula,
+      id_item: row.id_item,
+      qtd_planejada: row.qtd_planejada,
+      qtd_usada: row.qtd_usada,
+    })),
+    { onConflict: "id_aula,id_item" },
+  );
+
+  if (error) {
+    redirectWithFeedback(redirectPath, "error", error.message);
+  }
+
+  revalidate(idAula);
+  redirectWithFeedback(
+    redirectPath,
+    "message",
+    "Materiais da aula salvos. O estoque só será alterado ao sincronizar.",
+  );
+}
+
+export async function syncAulaStockUsage(formData: FormData) {
+  await requireTecnico();
+
+  let idAula = 0;
+  try {
+    idAula = asPositiveInt(formData.get("id_aula"), "aula");
+  } catch (error) {
+    redirectWithFeedback(
+      listPath,
+      "error",
+      error instanceof Error ? error.message : "Aula inválida.",
+    );
+  }
+
+  const monthKey = asOptionalString(formData.get("mes"));
+  const redirectPath = aulaDetailPath(idAula, monthKey);
+  const supabase = await createSupabaseServerClient();
+
+  const result = await runSupabaseRpc<SyncAulaStockRow>(
+    supabase,
+    "sync_aula_stock_usage",
+    { p_id_aula: idAula },
+  );
+
+  if (result.error) {
+    const message = result.error.toLowerCase().includes("saldo insuficiente")
+      ? "Sincronização não concluída: saldo insuficiente para aplicar o consumo desta aula."
+      : result.error;
+    redirectWithFeedback(redirectPath, "error", message);
+  }
+
+  revalidate(idAula);
+  redirectWithFeedback(
+    redirectPath,
+    "message",
+    result.data.length > 0
+      ? `Estoque sincronizado com sucesso. ${result.data.length} movimentação(ões) gerada(s).`
+      : "Nenhuma pendência de estoque foi encontrada para esta aula.",
   );
 }
 
@@ -344,26 +659,20 @@ export async function deleteAula(formData: FormData) {
   const redirectPath = monthKey ? `${listPath}?mes=${monthKey}` : listPath;
 
   const supabase = await createSupabaseServerClient();
-  let privilegedClient: ReturnType<typeof createSupabaseAdminClient> | null = null;
   try {
-    privilegedClient = createSupabaseAdminClient();
-  } catch {
-    privilegedClient = null;
-  }
-
-  // Defensive unlink to keep movements even in environments with legacy FK behavior.
-  const unlinkClient = privilegedClient ?? supabase;
-  const { error: unlinkError } = await unlinkClient
-    .from("movimentacao_estoque")
-    .update({ id_aula: null })
-    .eq("id_aula", idAula);
-
-  // If we do not have service role, allow the delete flow to continue and rely on FK ON DELETE SET NULL.
-  if (unlinkError && privilegedClient) {
+    const materialRows = await loadAulaMaterialRows(supabase, idAula);
+    if (hasPendingStockSync(materialRows)) {
+      redirectWithFeedback(
+        redirectPath,
+        "error",
+        "Sincronize ou zere os materiais pendentes antes de excluir a aula.",
+      );
+    }
+  } catch (error) {
     redirectWithFeedback(
       redirectPath,
       "error",
-      "Não foi possível preservar os vínculos de estoque desta aula.",
+      error instanceof Error ? error.message : "Não foi possível validar os materiais da aula.",
     );
   }
 

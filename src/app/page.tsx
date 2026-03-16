@@ -153,13 +153,11 @@ export default function HomePage() {
         </div>
       </header>
 
-      <section className="relative overflow-hidden rounded-[var(--radius-xl)] border border-[color:var(--color-border)] bg-gradient-to-br from-[color:var(--tone-info-bg)] via-[color:var(--color-surface)] to-[color:var(--tone-success-bg)] px-6 py-8 shadow-[var(--shadow-card)] sm:px-8 sm:py-10">
-        <div className="pointer-events-none absolute -left-24 top-0 h-72 w-72 rounded-full bg-sky-500/14 blur-3xl" />
-        <div className="pointer-events-none absolute -right-20 top-10 h-72 w-72 rounded-full bg-emerald-500/14 blur-3xl" />
+      <section className="rounded-[var(--radius-xl)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-6 py-8 shadow-[var(--shadow-soft)] sm:px-8 sm:py-10">
 
         <div className="relative grid gap-8 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full border border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--tone-success-fg)]">
+            <span className="inline-flex items-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--tone-success-border)] bg-[color:var(--color-surface-muted)] px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-[color:var(--tone-success-fg)]">
               <span className="h-2 w-2 rounded-full bg-emerald-500" />
               Plataforma ClassOps
             </span>
@@ -287,7 +285,7 @@ export default function HomePage() {
           </div>
         </Card>
 
-        <Card className="border border-[color:var(--color-border)] bg-gradient-to-b from-[color:var(--color-surface)] to-[color:var(--color-surface-muted)] p-5 sm:p-6">
+        <Card className="border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-5 sm:p-6">
           <p className="text-xs uppercase tracking-[0.22em] text-[color:var(--color-muted)]">
             Casos de uso
           </p>

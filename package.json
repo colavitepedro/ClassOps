@@ -6,7 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test:setup": "npx supabase start && npx supabase db reset --local && node scripts/setup-test-env.mjs",
+    "test:integration": "npm run test:setup && node --test tests/integration/stock-sync.test.mjs",
+    "test:e2e": "npm run test:setup && npm run build && playwright test",
+    "test:ci": "npm run lint && npm run typecheck && npm run test:setup && npm run build && node --test tests/integration/stock-sync.test.mjs && playwright test"
   },
   "dependencies": {
     "@supabase/ssr": "^0.8.0",
@@ -20,6 +25,7 @@
     "tailwind-merge": "^3.4.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.58.2",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",
     "@types/pdfkit": "^0.17.4",

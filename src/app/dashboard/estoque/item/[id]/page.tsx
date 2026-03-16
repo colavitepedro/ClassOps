@@ -9,6 +9,7 @@ import { requireTecnico } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
 import { env } from "@/lib/env";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { runSupabaseRpc } from "@/lib/supabase/rpc";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildTurmaBaseLabel } from "@/lib/turma-label";
 
@@ -69,20 +70,6 @@ interface SaldoRow {
   } | null;
 }
 
-interface AulaMov {
-  id_aula: number;
-  data_aula: string;
-  inicio_aula: string;
-  turma: {
-    id_turma: number;
-    codigo_turma: string | null;
-    ano: number | null;
-    semestre_letivo: number | null;
-    turno: string | null;
-    disciplina: { nome: string | null } | null;
-  } | null;
-}
-
 interface MovimentacaoRow {
   id_movimentacao: number;
   data_movimentacao: string;
@@ -90,14 +77,20 @@ interface MovimentacaoRow {
   direcao_ajuste: string | null;
   qtd_movimentacao: number | string;
   observacao: string | null;
-  tecnico: { nome_tec: string } | null;
-  aula: AulaMov | null;
-  estoque_item: {
-    estoque: {
-      id_lab: number;
-      laboratorio: { nome_lab: string } | null;
-    } | null;
-  } | null;
+  origem_movimentacao: "manual" | "aula_sync";
+  aula_snapshot: { label?: string | null } | null;
+  tecnico_nome: string | null;
+  id_aula: number | null;
+  aula_data: string | null;
+  aula_inicio: string | null;
+  id_turma: number | null;
+  codigo_turma: string | null;
+  ano: number | null;
+  semestre_letivo: number | null;
+  turno: string | null;
+  disciplina_nome: string | null;
+  id_lab: number | null;
+  nome_lab: string | null;
 }
 
 interface AulaItemRow {
@@ -181,12 +174,35 @@ function movementTag(tipo: TipoMovimentacao, direcao: string | null) {
   };
 }
 
-function formatAulaLabel(aula: AulaMov | null) {
-  if (!aula?.turma) {
-    return "Sem vínculo";
+function originTag(origem: "manual" | "aula_sync") {
+  if (origem === "aula_sync") {
+    return {
+      label: "Sincronização da aula",
+      className:
+        "border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)]",
+    };
   }
 
-  return buildTurmaBaseLabel(aula.turma);
+  return {
+    label: "Manual",
+    className:
+      "border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-muted)]",
+  };
+}
+
+function formatAulaLabel(mov: MovimentacaoRow) {
+  if (mov.id_turma && mov.codigo_turma) {
+    return buildTurmaBaseLabel({
+      codigo_turma: mov.codigo_turma,
+      ano: mov.ano,
+      semestre_letivo: mov.semestre_letivo,
+      turno: mov.turno,
+      disciplina: { nome: mov.disciplina_nome },
+      turma_professor: null,
+    });
+  }
+
+  return mov.aula_snapshot?.label ?? "Sem vínculo";
 }
 
 function asText(value: string | null | undefined) {
@@ -227,13 +243,13 @@ export default async function EstoqueItemDetailPage({
   const supabase = await createSupabaseServerClient();
 
   const [
-    { data: item, error: itemError },
-    { data: equipamento },
-    { data: reagente },
-    { data: consumivel },
-    { data: saldos },
-    { data: itensAula },
-    { data: movimentacoes },
+    itemResult,
+    equipamentoResult,
+    reagenteResult,
+    consumivelResult,
+    saldosResult,
+    itensAulaResult,
+    movimentacoesResult,
   ] = await Promise.all([
     supabase
       .from("item_estoque")
@@ -264,15 +280,19 @@ export default async function EstoqueItemDetailPage({
       .from("aula_item")
       .select("id_aula, qtd_planejada, qtd_usada")
       .eq("id_item", idItem),
-    supabase
-      .from("movimentacao_estoque")
-      .select(
-        "id_movimentacao, data_movimentacao, tipo_movimentacao, direcao_ajuste, qtd_movimentacao, observacao, tecnico:id_tec(nome_tec), aula:id_aula(id_aula,data_aula,inicio_aula,turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,disciplina:id_disciplina(nome))), estoque_item:fk_mov_estoque_item(estoque:id_estoque(id_lab,laboratorio:id_lab(nome_lab)))",
-      )
-      .eq("id_item", idItem)
-      .order("data_movimentacao", { ascending: false })
-      .limit(40),
+    runSupabaseRpc<MovimentacaoRow>(supabase, "list_movimentacoes_estoque", {
+      p_item_id: idItem,
+      p_page: 1,
+      p_page_size: 40,
+    }),
   ]);
+
+  const { data: item, error: itemError } = itemResult;
+  const { data: equipamento } = equipamentoResult;
+  const { data: reagente } = reagenteResult;
+  const { data: consumivel } = consumivelResult;
+  const { data: saldos } = saldosResult;
+  const { data: itensAula } = itensAulaResult;
 
   if (itemError || !item) {
     notFound();
@@ -282,7 +302,7 @@ export default async function EstoqueItemDetailPage({
   const itemTag = itemTypeTag(itemBase.tipo_controle);
   const saldosRows = (saldos ?? []) as SaldoRow[];
   const aulaItemRows = (itensAula ?? []) as AulaItemRow[];
-  const movimentosRows = (movimentacoes ?? []) as MovimentacaoRow[];
+  const movimentosRows = movimentacoesResult.data;
   let equipamentoRow = equipamento as EquipamentoRow | null;
   let reagenteRow = reagente as ReagenteRow | null;
   let consumivelRow = consumivel as ConsumivelRow | null;
@@ -404,7 +424,10 @@ export default async function EstoqueItemDetailPage({
         </div>
       </div>
 
-      <FeedbackBanner error={resolvedSearch.error} message={resolvedSearch.message} />
+      <FeedbackBanner
+        error={resolvedSearch.error ?? movimentacoesResult.error ?? undefined}
+        message={resolvedSearch.message}
+      />
 
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Card className="p-4">
@@ -598,14 +621,16 @@ export default async function EstoqueItemDetailPage({
                     <th className="px-2 py-2 font-medium">Quando</th>
                     <th className="px-2 py-2 font-medium">Lab</th>
                     <th className="px-2 py-2 font-medium">Mov.</th>
+                    <th className="px-2 py-2 font-medium">Origem</th>
                     <th className="px-2 py-2 font-medium">Qtd.</th>
-                    <th className="px-2 py-2 font-medium">Aula</th>
+                    <th className="px-2 py-2 font-medium">Aula / snapshot</th>
                     <th className="px-2 py-2 font-medium">Técnico</th>
                   </tr>
                 </thead>
                 <tbody>
                   {movimentosRows.map((mov) => {
                     const tag = movementTag(mov.tipo_movimentacao, mov.direcao_ajuste);
+                    const origin = originTag(mov.origem_movimentacao);
 
                     return (
                       <tr
@@ -613,25 +638,43 @@ export default async function EstoqueItemDetailPage({
                         className="border-b border-[color:var(--color-border)] last:border-b-0"
                       >
                         <td className="px-2 py-3">{formatDateTime(mov.data_movimentacao)}</td>
-                        <td className="px-2 py-3">{mov.estoque_item?.estoque?.laboratorio?.nome_lab ?? "-"}</td>
+                        <td className="px-2 py-3">{mov.nome_lab ?? "-"}</td>
                         <td className="px-2 py-3">
                           <span className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${tag.className}`}>
                             {tag.label}
+                          </span>
+                        </td>
+                        <td className="px-2 py-3">
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${origin.className}`}
+                          >
+                            {origin.label}
                           </span>
                         </td>
                         <td className="px-2 py-3 font-semibold">
                           {formatNumber(Number(mov.qtd_movimentacao ?? 0))}
                         </td>
                         <td className="px-2 py-3">
-                          {mov.aula ? (
-                            <span className="text-xs text-[color:var(--color-fg)]">
-                              {formatAulaLabel(mov.aula)}
+                          <div className="space-y-1">
+                            <span className="block text-xs text-[color:var(--color-fg)]">
+                              {formatAulaLabel(mov)}
                             </span>
-                          ) : (
-                            <span className="text-xs text-[color:var(--color-muted)]">Sem vínculo</span>
-                          )}
+                            {mov.aula_data ? (
+                              <span className="block text-[11px] text-[color:var(--color-muted)]">
+                                {formatDate(mov.aula_data)} {mov.aula_inicio?.slice(0, 5) ?? ""}
+                              </span>
+                            ) : mov.aula_snapshot?.label ? (
+                              <span className="block text-[11px] text-[color:var(--color-muted)]">
+                                Histórico preservado após exclusão da aula
+                              </span>
+                            ) : (
+                              <span className="block text-[11px] text-[color:var(--color-muted)]">
+                                Sem vínculo
+                              </span>
+                            )}
+                          </div>
                         </td>
-                        <td className="px-2 py-3">{mov.tecnico?.nome_tec ?? "-"}</td>
+                        <td className="px-2 py-3">{mov.tecnico_nome ?? "-"}</td>
                       </tr>
                     );
                   })}
