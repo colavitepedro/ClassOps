@@ -10,13 +10,13 @@ const baseStyles =
 
 const variantStyles: Record<ButtonVariant, string> = {
   primary:
-    "border-transparent bg-[color:var(--color-accent)] text-white shadow-[0_6px_14px_rgba(37,99,235,0.24)] hover:bg-[color:var(--color-accent-hover)] hover:shadow-[0_10px_20px_rgba(37,99,235,0.3)] active:shadow-[0_6px_12px_rgba(37,99,235,0.22)]",
+    "border-transparent bg-[color:var(--color-accent)] text-white shadow-[0_4px_12px_rgba(37,99,235,0.18)] hover:bg-[color:var(--color-accent-hover)] hover:shadow-[0_6px_16px_rgba(37,99,235,0.22)] active:shadow-[0_4px_10px_rgba(37,99,235,0.18)]",
   secondary:
-    "border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-fg)] shadow-sm hover:border-[color:var(--tone-info-border)] hover:bg-[color:var(--color-surface-muted)]",
+    "border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-fg)] shadow-sm hover:border-[color:var(--color-accent)]/35 hover:bg-[color:var(--color-surface-muted)]",
   ghost:
     "border-transparent bg-transparent text-[color:var(--color-fg)] hover:bg-[color:var(--color-surface-muted)] hover:text-[color:var(--color-accent)]",
   danger:
-    "border-transparent bg-[color:var(--color-danger)] text-white shadow-[0_6px_14px_rgba(226,60,60,0.22)] hover:bg-[color:var(--color-danger-hover)] hover:shadow-[0_10px_20px_rgba(226,60,60,0.28)] active:shadow-[0_6px_12px_rgba(226,60,60,0.2)]",
+    "border-transparent bg-[color:var(--color-danger)] text-white shadow-[0_4px_12px_rgba(226,60,60,0.18)] hover:bg-[color:var(--color-danger-hover)] hover:shadow-[0_6px_16px_rgba(226,60,60,0.22)] active:shadow-[0_4px_10px_rgba(226,60,60,0.18)]",
 };
 
 const sizeStyles: Record<ButtonSize, string> = {

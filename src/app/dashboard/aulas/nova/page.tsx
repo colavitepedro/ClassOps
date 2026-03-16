@@ -6,12 +6,6 @@ import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 import { requireTecnico } from "@/lib/auth";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
-import {
-  buildTurmaBaseLabel,
-  buildTurmaLabelMap,
-  type TurmaLabelInput,
-} from "@/lib/turma-label";
 
 import { createAula } from "../actions";
 
@@ -69,21 +63,6 @@ export default async function NewAulaPage({ searchParams }: NewAulaPageProps) {
     returnToQuery.set("data", selectedDate);
   }
   const returnTo = `/dashboard/aulas/nova?${returnToQuery.toString()}`;
-
-  const supabase = await createSupabaseServerClient();
-  const [{ data: turmas }, { data: laboratorios }] = await Promise.all([
-    supabase
-      .from("turma")
-      .select(
-        "id_turma, codigo_turma, ano, semestre_letivo, turno, disciplina:id_disciplina(nome), turma_professor(professor:id_prof(nome))",
-      )
-      .order("id_turma", { ascending: false }),
-    supabase.from("laboratorio").select("id_lab, nome_lab").order("nome_lab"),
-  ]);
-
-  const turmaLabels = buildTurmaLabelMap((turmas ?? []) as TurmaLabelInput[], {
-    includeProfessor: true,
-  });
   const todayIso = new Date().toISOString().slice(0, 10);
   const defaultDate = selectedDate ?? todayIso;
 
@@ -104,10 +83,7 @@ export default async function NewAulaPage({ searchParams }: NewAulaPageProps) {
           <FkAutocomplete
             name="turma_search"
             placeholder="Digite a turma (nome ou #ID)"
-            options={(turmas ?? []).map(
-              (turma) =>
-                `${turmaLabels.get(turma.id_turma) ?? buildTurmaBaseLabel(turma, { includeProfessor: true })} | #${turma.id_turma}`,
-            )}
+            lookupEndpoint="/api/lookups/turmas"
             required
           />
           <p className="px-1 text-xs text-[color:var(--color-muted)]">
@@ -117,9 +93,7 @@ export default async function NewAulaPage({ searchParams }: NewAulaPageProps) {
           <FkAutocomplete
             name="lab_search"
             placeholder="Digite o laboratório (nome ou #ID)"
-            options={(laboratorios ?? []).map(
-              (lab) => `${lab.nome_lab} | #${lab.id_lab}`,
-            )}
+            lookupEndpoint="/api/lookups/laboratorios"
             required
           />
 

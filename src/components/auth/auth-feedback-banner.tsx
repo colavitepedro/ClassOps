@@ -2,23 +2,28 @@
 
 import { useSearchParams } from "next/navigation";
 
+import { normalizeFeedbackText, resolveVisibleFeedbackMessage } from "@/lib/feedback";
+
 export function AuthFeedbackBanner() {
   const params = useSearchParams();
-  const message = params.get("message") ?? undefined;
-  const error = params.get("error") ?? undefined;
+  const message = resolveVisibleFeedbackMessage(params.get("message"), "always");
+  const error = normalizeFeedbackText(params.get("error"));
 
   if (!message && !error) {
     return null;
   }
 
   return (
-    <div className="mt-5 space-y-3">
+    <div className="mt-5 space-y-2">
       {message ? (
         <div
           role="status"
           aria-live="polite"
-          className="rounded-[var(--radius-lg)] border border-[color:var(--color-success)]/30 bg-[color:var(--color-success)]/10 px-4 py-3 text-sm text-[color:var(--color-success)]"
+          className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm text-[color:var(--color-fg)] shadow-sm"
         >
+          <span className="font-medium text-[color:var(--tone-info-fg)]">
+            Confirmação:
+          </span>{" "}
           {message}
         </div>
       ) : null}
@@ -27,12 +32,14 @@ export function AuthFeedbackBanner() {
         <div
           role="alert"
           aria-live="assertive"
-          className="rounded-[var(--radius-lg)] border border-[color:var(--color-danger)]/30 bg-[color:var(--color-danger)]/10 px-4 py-3 text-sm text-[color:var(--color-danger)]"
+          className="rounded-[var(--radius-lg)] border border-[color:var(--tone-danger-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm text-[color:var(--color-fg)] shadow-sm"
         >
+          <span className="font-medium text-[color:var(--tone-danger-fg)]">
+            Atenção:
+          </span>{" "}
           {error}
         </div>
       ) : null}
     </div>
   );
 }
-

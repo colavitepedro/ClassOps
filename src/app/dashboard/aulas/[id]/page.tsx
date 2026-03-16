@@ -1,17 +1,21 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
+import { AulaMaterialsEditor } from "@/components/aulas/AulaMaterialsEditor";
 import { BackLink } from "@/components/crud/BackLink";
 import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { ConfirmActionForm } from "@/components/ui/confirm-action-form";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icons";
 import { requireTecnico } from "@/lib/auth";
 import { parseRouteId } from "@/lib/dashboard";
+import { formatItemLookupValue } from "@/lib/lookups";
+import { runSupabaseRpc } from "@/lib/supabase/rpc";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { buildTurmaBaseLabel } from "@/lib/turma-label";
 
-import { deleteAula } from "../actions";
+import { deleteAula, saveAulaMateriais, syncAulaStockUsage } from "../actions";
 
 type Params = Promise<{ id: string }>;
 type SearchParams = Promise<{
@@ -54,6 +58,41 @@ interface AulaDetailRow {
     tecnico?: { nome_tec: string | null } | null;
   } | null;
 }
+
+type AulaMaterialOperationalRow = {
+  id_item: number;
+  nome_item: string;
+  unidade_medida: string;
+  tipo_controle: "A" | "B" | "C";
+  qtd_planejada: number | string;
+  qtd_usada: number | string;
+  qtd_sincronizada: number | string;
+  saldo_atual_lab: number | string;
+  divergencia: number | string;
+};
+
+type MovimentacaoRow = {
+  id_movimentacao: number;
+  data_movimentacao: string;
+  tipo_movimentacao: "E" | "S" | "A";
+  direcao_ajuste: string | null;
+  qtd_movimentacao: number | string;
+  observacao: string | null;
+  origem_movimentacao: "manual" | "aula_sync";
+  aula_snapshot: {
+    label?: string | null;
+  } | null;
+  tecnico: { nome_tec: string } | null;
+  estoque_item: {
+    estoque: {
+      laboratorio: { nome_lab: string } | null;
+    } | null;
+    item: {
+      nome_item: string;
+      unidade_medida: string;
+    } | null;
+  } | null;
+};
 
 function isMissingTurmaColorColumnError(message: string | undefined) {
   return (message ?? "").toLowerCase().includes("cor_hex");
@@ -179,7 +218,7 @@ function statusTag(dateIso: string) {
     label: "Concluída",
     className:
       "border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] text-[color:var(--tone-warning-fg)]",
-  };
+    };
 }
 
 function movementTag(tipo: "E" | "S" | "A", direcao: string | null) {
@@ -206,6 +245,26 @@ function movementTag(tipo: "E" | "S" | "A", direcao: string | null) {
   };
 }
 
+function originTag(origem: "manual" | "aula_sync") {
+  if (origem === "aula_sync") {
+    return {
+      label: "Sincronização da aula",
+      className:
+        "border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)]",
+    };
+  }
+
+  return {
+    label: "Manual",
+    className:
+      "border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-muted)]",
+  };
+}
+
+function toNumber(value: number | string | null | undefined) {
+  return Number(value ?? 0);
+}
+
 export default async function AulaDetailsPage({
   params,
   searchParams,
@@ -216,25 +275,20 @@ export default async function AulaDetailsPage({
   const idAula = parseRouteId(resolvedParams.id);
   const supabase = await createSupabaseServerClient();
 
-  const [aulaResponse, { data: itens }, { data: movimentacoes }] =
-    await Promise.all([
-      fetchAulaDetailsWithTurmaColor(supabase, idAula),
-      supabase
-        .from("aula_item")
-        .select(
-          "id_item, qtd_planejada, qtd_usada, item:id_item(nome_item, unidade_medida, tipo_controle)",
-        )
-        .eq("id_aula", idAula)
-        .order("id_item"),
-      supabase
-        .from("movimentacao_estoque")
-        .select(
-          "id_movimentacao, data_movimentacao, tipo_movimentacao, direcao_ajuste, qtd_movimentacao, observacao, tecnico:id_tec(nome_tec), estoque_item:fk_mov_estoque_item(estoque:id_estoque(laboratorio:id_lab(nome_lab)), item:id_item(nome_item,unidade_medida,tipo_controle))",
-        )
-        .eq("id_aula", idAula)
-        .order("data_movimentacao", { ascending: false })
-        .limit(20),
-    ]);
+  const [aulaResponse, materialResult, { data: movimentacoes }] = await Promise.all([
+    fetchAulaDetailsWithTurmaColor(supabase, idAula),
+    runSupabaseRpc<AulaMaterialOperationalRow>(supabase, "list_aula_item_operacional", {
+      p_id_aula: idAula,
+    }),
+    supabase
+      .from("movimentacao_estoque")
+      .select(
+        "id_movimentacao, data_movimentacao, tipo_movimentacao, direcao_ajuste, qtd_movimentacao, observacao, origem_movimentacao, aula_snapshot, tecnico:id_tec(nome_tec), estoque_item:fk_mov_estoque_item(estoque:id_estoque(laboratorio:id_lab(nome_lab)), item:id_item(nome_item,unidade_medida))",
+      )
+      .eq("id_aula", idAula)
+      .order("data_movimentacao", { ascending: false })
+      .limit(20),
+  ]);
   const aula = aulaResponse.aula;
 
   if (!aula) {
@@ -260,18 +314,49 @@ export default async function AulaDetailsPage({
   const aulaCor = turma?.cor_hex ?? aula.cor_hex ?? "#111111";
   const tecnicoNome = laboratorio?.tecnico?.nome_tec ?? "Não definido";
 
-  const totalPlanejado = (itens ?? []).reduce(
-    (acc, row) => acc + Number(row.qtd_planejada ?? 0),
+  const materialRows = materialResult.data;
+  const totalPlanejado = materialRows.reduce(
+    (acc, row) => acc + toNumber(row.qtd_planejada),
     0,
   );
-  const totalUsado = (itens ?? []).reduce(
-    (acc, row) => acc + Number(row.qtd_usada ?? 0),
+  const totalUsado = materialRows.reduce(
+    (acc, row) => acc + toNumber(row.qtd_usada),
     0,
   );
+  const totalSincronizado = materialRows.reduce(
+    (acc, row) => acc + toNumber(row.qtd_sincronizada),
+    0,
+  );
+  const totalPendente = materialRows.reduce(
+    (acc, row) => acc + Math.abs(toNumber(row.divergencia)),
+    0,
+  );
+  const hasPendingSync = materialRows.some(
+    (row) => Math.abs(toNumber(row.divergencia)) > 0.0001,
+  );
+  const materialsEditorRows = materialRows.map((row) => ({
+    ...row,
+    qtd_planejada: toNumber(row.qtd_planejada),
+    qtd_usada: toNumber(row.qtd_usada),
+    qtd_sincronizada: toNumber(row.qtd_sincronizada),
+    saldo_atual_lab: toNumber(row.saldo_atual_lab),
+    divergencia: toNumber(row.divergencia),
+    item_label:
+      formatItemLookupValue({
+        id_item: row.id_item,
+        nome_item: row.nome_item,
+        unidade_medida: row.unidade_medida,
+        tipo_controle: row.tipo_controle,
+      }) ?? `${row.nome_item} | #${row.id_item}`,
+  }));
   const mergedMessage = [resolvedSearch.message, aulaResponse.warning]
     .filter(Boolean)
     .join(" ");
-  const mergedError = resolvedSearch.error ?? aulaResponse.error ?? undefined;
+  const mergedError =
+    resolvedSearch.error ??
+    materialResult.error ??
+    aulaResponse.error ??
+    undefined;
 
   return (
     <div className="space-y-6">
@@ -310,13 +395,13 @@ export default async function AulaDetailsPage({
               className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--color-fg)] transition hover:border-[color:var(--color-fg)]"
             >
               <Icons.pencil aria-hidden="true" className="h-4 w-4" />
-              Editar
+              Editar metadados
             </Link>
 
             <ConfirmActionForm
               action={deleteAula}
               confirmTitle="Excluir esta aula?"
-              confirmDescription="Esta ação é permanente. As movimentações de estoque vinculadas serão preservadas no histórico."
+              confirmDescription="Esta ação é permanente. A exclusão só será permitida se não houver pendência de sincronização dos materiais."
               confirmLabel="Excluir"
               cancelLabel="Cancelar"
               tone="danger"
@@ -342,7 +427,7 @@ export default async function AulaDetailsPage({
         message={mergedMessage || undefined}
       />
 
-      <section className="grid gap-6 xl:grid-cols-[1fr_0.95fr]">
+      <section className="grid gap-6 xl:grid-cols-[0.95fr_1.05fr]">
         <Card className="p-5 sm:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -350,8 +435,7 @@ export default async function AulaDetailsPage({
                 Consulta da aula
               </h2>
               <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-                Informações completas para conferência antes de editar ou
-                remover.
+                Informações operacionais e contexto acadêmico da reserva.
               </p>
             </div>
             <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3 text-sm">
@@ -423,69 +507,89 @@ export default async function AulaDetailsPage({
 
         <div className="space-y-6">
           <Card className="p-5 sm:p-6">
-            <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-                  Itens vinculados
+                  Materiais e baixa de estoque
                 </h2>
                 <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-                  Planejado vs usado (aula_item)
+                  Salve os materiais usados e sincronize o estoque apenas quando quiser aplicar o delta.
                 </p>
               </div>
-              <div className="text-right text-xs text-[color:var(--color-muted)]">
-                <p>
+              <div className="grid gap-2 text-right text-xs text-[color:var(--color-muted)]">
+                <span>
                   Planejado:{" "}
                   <strong className="text-[color:var(--color-fg)]">
                     {formatNumber(totalPlanejado)}
                   </strong>
-                </p>
-                <p>
+                </span>
+                <span>
                   Usado:{" "}
                   <strong className="text-[color:var(--color-fg)]">
                     {formatNumber(totalUsado)}
                   </strong>
+                </span>
+                <span>
+                  Sincronizado:{" "}
+                  <strong className="text-[color:var(--color-fg)]">
+                    {formatNumber(totalSincronizado)}
+                  </strong>
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-2">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--color-muted)]">
+                  Pendência total
+                </p>
+                <p
+                  className={`mt-1 text-lg font-semibold ${
+                    hasPendingSync
+                      ? "text-[color:var(--tone-warning-fg)]"
+                      : "text-[color:var(--tone-success-fg)]"
+                  }`}
+                >
+                  {formatNumber(totalPendente)}
+                </p>
+              </div>
+              <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-2 text-[color:var(--tone-info-fg)]">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em]">
+                  Regra
+                </p>
+                <p className="mt-1 text-sm">
+                  Salvar materiais não mexe no estoque. A baixa só acontece ao sincronizar.
+                </p>
+              </div>
+              <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-3 py-2 text-[color:var(--tone-warning-fg)]">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em]">
+                  Atenção
+                </p>
+                <p className="mt-1 text-sm">
+                  A exclusão da aula será bloqueada enquanto houver pendência de sincronização.
                 </p>
               </div>
             </div>
 
-            {itens && itens.length > 0 ? (
-              <div className="mt-4 overflow-x-auto">
-                <table className="min-w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-[color:var(--color-border)] text-left text-[color:var(--color-muted)]">
-                      <th className="px-2 py-2 font-medium">Item</th>
-                      <th className="px-2 py-2 font-medium">Planejado</th>
-                      <th className="px-2 py-2 font-medium">Usado</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {itens.map((row) => (
-                      <tr
-                        key={row.id_item}
-                        className="border-b border-[color:var(--color-border)] last:border-b-0"
-                      >
-                        <td className="px-2 py-3 font-medium">
-                          {row.item?.nome_item ?? "-"}
-                          <span className="ml-2 text-xs text-[color:var(--color-muted)]">
-                            ({row.item?.unidade_medida ?? "-"})
-                          </span>
-                        </td>
-                        <td className="px-2 py-3">
-                          {formatNumber(Number(row.qtd_planejada ?? 0))}
-                        </td>
-                        <td className="px-2 py-3">
-                          {formatNumber(Number(row.qtd_usada ?? 0))}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="mt-4 text-sm text-[color:var(--color-muted)]">
-                Nenhum item vinculado a esta aula.
-              </p>
-            )}
+            <div className="mt-5">
+              <AulaMaterialsEditor
+                aulaId={aula.id_aula}
+                labId={laboratorio?.id_lab ?? 0}
+                monthKey={monthKey}
+                action={saveAulaMateriais}
+                rows={materialsEditorRows}
+                buttonClassName="border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] text-[color:var(--tone-info-fg)] shadow-sm hover:brightness-95"
+              />
+            </div>
+
+            <form action={syncAulaStockUsage} className="mt-4">
+              <input type="hidden" name="id_aula" value={aula.id_aula} />
+              {monthKey ? <input type="hidden" name="mes" value={monthKey} /> : null}
+              <Button type="submit" className="w-full sm:w-auto">
+                <Icons.chart aria-hidden="true" className="h-4 w-4" />
+                Sincronizar estoque desta aula
+              </Button>
+            </form>
           </Card>
 
           <Card className="p-5 sm:p-6">
@@ -495,7 +599,7 @@ export default async function AulaDetailsPage({
                   Movimentações de estoque
                 </h2>
                 <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-                  Vínculos por id_aula (últimos 20 registros).
+                  Últimos 20 registros ligados a esta aula.
                 </p>
               </div>
               <span className="text-sm text-[color:var(--color-muted)]">
@@ -505,11 +609,12 @@ export default async function AulaDetailsPage({
 
             {movimentacoes && movimentacoes.length > 0 ? (
               <div className="mt-4 space-y-3">
-                {movimentacoes.map((mov) => {
-                  const tag = movementTag(
+                {(movimentacoes as MovimentacaoRow[]).map((mov) => {
+                  const movement = movementTag(
                     mov.tipo_movimentacao,
                     mov.direcao_ajuste,
                   );
+                  const origin = originTag(mov.origem_movimentacao);
                   const item = mov.estoque_item?.item;
                   const labName =
                     mov.estoque_item?.estoque?.laboratorio?.nome_lab ?? "-";
@@ -526,15 +631,22 @@ export default async function AulaDetailsPage({
                             ({item?.unidade_medida ?? "-"})
                           </span>
                         </p>
-                        <span
-                          className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${tag.className}`}
-                        >
-                          {tag.label}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${origin.className}`}
+                          >
+                            {origin.label}
+                          </span>
+                          <span
+                            className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${movement.className}`}
+                          >
+                            {movement.label}
+                          </span>
+                        </div>
                       </div>
                       <p className="mt-1 text-xs text-[color:var(--color-muted)]">
-                        {formatDateTime(mov.data_movimentacao)} | Lab: {labName}{" "}
-                        | Responsável: {mov.tecnico?.nome_tec ?? "-"}
+                        {formatDateTime(mov.data_movimentacao)} | Lab: {labName} | Responsável:{" "}
+                        {mov.tecnico?.nome_tec ?? "-"}
                       </p>
                       <p className="mt-2 text-sm text-[color:var(--color-fg)]">
                         Qtd.:{" "}
@@ -542,6 +654,11 @@ export default async function AulaDetailsPage({
                           {formatNumber(Number(mov.qtd_movimentacao ?? 0))}
                         </strong>
                       </p>
+                      {mov.aula_snapshot?.label ? (
+                        <p className="mt-2 text-xs text-[color:var(--color-muted)]">
+                          Snapshot: {mov.aula_snapshot.label}
+                        </p>
+                      ) : null}
                       {mov.observacao ? (
                         <p className="mt-2 whitespace-pre-wrap text-xs text-[color:var(--color-muted)]">
                           Obs.: {mov.observacao}

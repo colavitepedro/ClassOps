@@ -4,10 +4,12 @@ import { AreaSparkline } from "@/components/charts/area-sparkline";
 import { BarSparkline } from "@/components/charts/bar-sparkline";
 import { ActivityItem } from "@/components/dashboard/ActivityItem";
 import { MetricCard } from "@/components/dashboard/MetricCard";
+import { FeedbackBanner } from "@/components/crud/FeedbackBanner";
 import { dashboardNavItems } from "@/components/layout/dashboard-nav";
 import { Card } from "@/components/ui/card";
 import { Icons } from "@/components/ui/icons";
 import { requireTecnico } from "@/lib/auth";
+import { runSupabaseRpc } from "@/lib/supabase/rpc";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import {
   buildTurmaBaseLabel,
@@ -25,13 +27,12 @@ interface DashboardPageProps {
 }
 
 const quickCardStyles = [
-  "border-sky-500/35 bg-gradient-to-br from-sky-500/12 to-[color:var(--color-surface)]",
-  "border-violet-500/35 bg-gradient-to-br from-violet-500/12 to-[color:var(--color-surface)]",
-  "border-emerald-500/35 bg-gradient-to-br from-emerald-500/12 to-[color:var(--color-surface)]",
-  "border-amber-500/35 bg-gradient-to-br from-amber-500/12 to-[color:var(--color-surface)]",
+  "border-l-4 border-l-[color:var(--tone-info-border)] bg-[color:var(--color-surface)]",
+  "border-l-4 border-l-[color:var(--tone-violet-border)] bg-[color:var(--color-surface)]",
+  "border-l-4 border-l-[color:var(--tone-success-border)] bg-[color:var(--color-surface)]",
+  "border-l-4 border-l-[color:var(--tone-warning-border)] bg-[color:var(--color-surface)]",
 ] as const;
 
-const MOV_DAILY_SAMPLE_LIMIT = 2500;
 
 interface DashboardAulaView {
   id_aula: number;
@@ -42,6 +43,52 @@ interface DashboardAulaView {
   laboratorio: { id_lab?: number | null; nome_lab?: string | null } | null;
 }
 
+type DashboardAulaSnapshotRow = {
+  aulas_hoje_count: number;
+  aulas_futuras_count: number;
+  aulas_mes_count: number;
+  id_aula: number | null;
+  data_aula: string | null;
+  inicio_aula: string | null;
+  fim_aula: string | null;
+  id_turma: number | null;
+  codigo_turma: string | null;
+  ano: number | null;
+  semestre_letivo: number | null;
+  turno: string | null;
+  disciplina_nome: string | null;
+  professor_nome: string | null;
+  id_lab: number | null;
+  nome_lab: string | null;
+};
+
+type DashboardStockMetricRow = {
+  item_count: number;
+  labs_count: number;
+  movimentacoes_mes: number;
+  saldo_total: number | string;
+};
+
+type DashboardAulaDailyRow = {
+  day_date: string;
+  aulas_count: number;
+};
+
+type DashboardMovDailyRow = {
+  day_date: string;
+  movimentacoes_count: number;
+};
+
+type DashboardMovSummaryRow = {
+  total_count: number;
+  entradas_count: number;
+  saidas_count: number;
+  ajustes_count: number;
+  entradas_qtd: number | string;
+  saidas_qtd: number | string;
+  ajustes_qtd: number | string;
+};
+
 function monthStartIso() {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
@@ -51,6 +98,13 @@ function monthEndIso() {
   const now = new Date();
   const next = new Date(now.getFullYear(), now.getMonth() + 1, 1);
   return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, "0")}-01`;
+}
+
+function formatMetricNumber(value: number) {
+  return new Intl.NumberFormat("pt-BR", {
+    minimumFractionDigits: value % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 4,
+  }).format(value);
 }
 
 export default async function DashboardPage({ searchParams }: DashboardPageProps) {
@@ -71,17 +125,15 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     cursosCount,
     disciplinasCount,
     turmasCount,
-    aulasFuturasCount,
-    aulasHojeCount,
     aulasPassadasCount,
-    aulasProximasResult,
     aulasRecentesResult,
     labsCount,
     labsResult,
-    itensEstoqueCount,
-    movimentacoesMesCount,
-    aulasMesResult,
-    movimentacoesMesResult,
+    dashboardSnapshotResult,
+    estoqueMetricsResult,
+    aulasDailyResult,
+    movimentacoesDailyResult,
+    movimentacoesSummaryResult,
   ] = await Promise.all([
     supabase.from("curso").select("id_curso", { count: "exact", head: true }),
     supabase
@@ -91,24 +143,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     supabase
       .from("aula")
       .select("id_aula", { count: "exact", head: true })
-      .gt("data_aula", today),
-    supabase
-      .from("aula")
-      .select("id_aula", { count: "exact", head: true })
-      .eq("data_aula", today),
-    supabase
-      .from("aula")
-      .select("id_aula", { count: "exact", head: true })
       .lt("data_aula", today),
-    supabase
-      .from("aula")
-      .select(
-        "id_aula, data_aula, inicio_aula, fim_aula, turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,disciplina:id_disciplina(nome),turma_professor(professor:id_prof(nome))), laboratorio:id_lab(id_lab,nome_lab)",
-      )
-      .gte("data_aula", today)
-      .order("data_aula")
-      .order("inicio_aula")
-      .limit(6),
     supabase
       .from("aula")
       .select(
@@ -124,23 +159,88 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
       .select("id_lab, nome_lab, local_lab, tecnico:id_tec_responsavel(nome_tec)")
       .order("nome_lab")
       .limit(5),
-    supabase.from("item_estoque").select("id_item", { count: "exact", head: true }),
-    supabase
-      .from("movimentacao_estoque")
-      .select("id_movimentacao", { count: "exact", head: true })
-      .gte("data_movimentacao", `${monthStart}T00:00:00`),
-    supabase.from("aula").select("data_aula").gte("data_aula", monthStart).lt("data_aula", monthEnd),
-    supabase
-      .from("movimentacao_estoque")
-      .select("data_movimentacao, tipo_movimentacao, qtd_movimentacao")
-      .gte("data_movimentacao", `${monthStart}T00:00:00`)
-      .lt("data_movimentacao", `${monthEnd}T00:00:00`)
-      .limit(MOV_DAILY_SAMPLE_LIMIT),
+    runSupabaseRpc<DashboardAulaSnapshotRow>(
+      supabase,
+      "get_dashboard_aulas_snapshot",
+      {
+        p_today: today,
+        p_month_start: monthStart,
+        p_month_end: monthEnd,
+        p_limit: 6,
+      },
+    ),
+    runSupabaseRpc<DashboardStockMetricRow>(
+      supabase,
+      "get_estoque_dashboard_metrics",
+      { p_month_start: monthStart },
+    ),
+    runSupabaseRpc<DashboardAulaDailyRow>(
+      supabase,
+      "get_dashboard_aulas_daily_counts",
+      { p_month_start: monthStart, p_month_end: monthEnd },
+    ),
+    runSupabaseRpc<DashboardMovDailyRow>(
+      supabase,
+      "get_dashboard_movimentacao_daily_counts",
+      { p_month_start: monthStart, p_month_end: monthEnd },
+    ),
+    runSupabaseRpc<DashboardMovSummaryRow>(
+      supabase,
+      "get_dashboard_movimentacao_summary",
+      { p_month_start: monthStart, p_month_end: monthEnd },
+    ),
   ]);
 
-  const aulasProximas = (aulasProximasResult.data ?? []) as DashboardAulaView[];
+  const snapshotRows = dashboardSnapshotResult.data;
+  const snapshotMetrics = snapshotRows[0] ?? {
+    aulas_hoje_count: 0,
+    aulas_futuras_count: 0,
+    aulas_mes_count: 0,
+  };
+  const aulasProximas = snapshotRows
+    .filter((row) => row.id_aula && row.data_aula && row.inicio_aula && row.fim_aula)
+    .map(
+      (row) =>
+        ({
+          id_aula: row.id_aula as number,
+          data_aula: row.data_aula as string,
+          inicio_aula: row.inicio_aula as string,
+          fim_aula: row.fim_aula as string,
+          turma: row.id_turma
+            ? {
+                id_turma: row.id_turma,
+                codigo_turma: row.codigo_turma,
+                ano: row.ano,
+                semestre_letivo: row.semestre_letivo,
+                turno: row.turno,
+                disciplina: { nome: row.disciplina_nome },
+                turma_professor: row.professor_nome
+                  ? [{ professor: { nome: row.professor_nome } }]
+                  : null,
+              }
+            : null,
+          laboratorio: row.id_lab
+            ? { id_lab: row.id_lab, nome_lab: row.nome_lab }
+            : null,
+        }) satisfies DashboardAulaView,
+    );
   const aulasRecentes = (aulasRecentesResult.data ?? []) as DashboardAulaView[];
   const labs = labsResult.data ?? [];
+  const estoqueMetrics = estoqueMetricsResult.data[0] ?? {
+    item_count: 0,
+    labs_count: 0,
+    movimentacoes_mes: 0,
+    saldo_total: 0,
+  };
+  const movimentacoesSummary = movimentacoesSummaryResult.data[0] ?? {
+    total_count: 0,
+    entradas_count: 0,
+    saidas_count: 0,
+    ajustes_count: 0,
+    entradas_qtd: 0,
+    saidas_qtd: 0,
+    ajustes_qtd: 0,
+  };
   const turmasDashboard = Array.from(
     new Map(
       [...aulasProximas, ...aulasRecentes]
@@ -166,21 +266,24 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     return `${dateLabel} ${aula.inicio_aula.slice(0, 5)}-${aula.fim_aula.slice(0, 5)} | ${labName}`;
   }
 
-  const aulasHojeTotal = aulasHojeCount.count ?? 0;
-  const aulasFuturasTotal = aulasFuturasCount.count ?? 0;
+  const aulasHojeTotal = snapshotMetrics.aulas_hoje_count ?? 0;
+  const aulasFuturasTotal = snapshotMetrics.aulas_futuras_count ?? 0;
+  const aulasMesTotal = snapshotMetrics.aulas_mes_count ?? 0;
+  const itensEstoqueTotal = Number(estoqueMetrics.item_count ?? 0);
+  const movimentacoesMesTotal = Number(estoqueMetrics.movimentacoes_mes ?? 0);
+  const saldoEstoqueTotal = Number(estoqueMetrics.saldo_total ?? 0);
   const aulasPassadasTotal = aulasPassadasCount.count ?? 0;
 
-  const aulasMes = aulasMesResult.data ?? [];
   const monthParts = monthStart.split("-").map(Number);
   const monthYear = monthParts[0] ?? new Date().getFullYear();
   const monthMonth = monthParts[1] ?? new Date().getMonth() + 1;
   const daysInMonth = new Date(monthYear, monthMonth, 0).getDate();
 
   const aulasByDay = Array.from({ length: daysInMonth }, () => 0);
-  aulasMes.forEach((row) => {
-    const day = Number(row.data_aula.slice(8, 10));
+  (aulasDailyResult.data ?? []).forEach((row) => {
+    const day = Number(String(row.day_date).slice(8, 10));
     if (day >= 1 && day <= daysInMonth) {
-      aulasByDay[day - 1] += 1;
+      aulasByDay[day - 1] = Number(row.aulas_count ?? 0);
     }
   });
 
@@ -190,10 +293,10 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
   }));
 
   const aulasByWeekday = Array.from({ length: 7 }, () => 0);
-  aulasMes.forEach((row) => {
-    const jsDay = new Date(`${row.data_aula}T00:00:00`).getDay();
+  (aulasDailyResult.data ?? []).forEach((row) => {
+    const jsDay = new Date(`${row.day_date}T00:00:00`).getDay();
     const idx = (jsDay + 6) % 7; // Monday=0 ... Sunday=6
-    aulasByWeekday[idx] += 1;
+    aulasByWeekday[idx] += Number(row.aulas_count ?? 0);
   });
 
   const weekdayLabels = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"] as const;
@@ -204,67 +307,64 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
     title: `${label}: ${aulasByWeekday[idx] ?? 0} aulas`,
   }));
 
-  const movRows = movimentacoesMesResult.data ?? [];
   const movByDay = Array.from({ length: daysInMonth }, () => 0);
-  const movCounts = { E: 0, S: 0, A: 0 } as Record<"E" | "S" | "A", number>;
-  const movQty = { E: 0, S: 0, A: 0 } as Record<"E" | "S" | "A", number>;
-  movRows.forEach((row) => {
-    const tipo = row.tipo_movimentacao as "E" | "S" | "A";
-    const dateIso = String((row as { data_movimentacao?: string }).data_movimentacao ?? "").slice(0, 10);
-    const day = dateIso ? Number(dateIso.slice(8, 10)) : NaN;
+  (movimentacoesDailyResult.data ?? []).forEach((row) => {
+    const day = Number(String(row.day_date).slice(8, 10));
     if (day >= 1 && day <= daysInMonth) {
-      movByDay[day - 1] += 1;
+      movByDay[day - 1] = Number(row.movimentacoes_count ?? 0);
     }
-    if (!movCounts[tipo]) {
-      movCounts[tipo] = 0;
-    }
-    movCounts[tipo] += 1;
-    movQty[tipo] += Number(row.qtd_movimentacao ?? 0);
   });
 
   const movDailyChart = movByDay.map((value, idx) => ({
     value,
     title: `Dia ${idx + 1}: ${value} movimentação(ões)`,
   }));
-  const movTotalCount = movimentacoesMesCount.count ?? 0;
-  const movSampled = movTotalCount > MOV_DAILY_SAMPLE_LIMIT;
+  const movTotalCount = Number(movimentacoesSummary.total_count ?? movimentacoesMesTotal);
+  const movCounts = {
+    E: Number(movimentacoesSummary.entradas_count ?? 0),
+    S: Number(movimentacoesSummary.saidas_count ?? 0),
+    A: Number(movimentacoesSummary.ajustes_count ?? 0),
+  } as const;
+  const movQty = {
+    E: Number(movimentacoesSummary.entradas_qtd ?? 0),
+    S: Number(movimentacoesSummary.saidas_qtd ?? 0),
+    A: Number(movimentacoesSummary.ajustes_qtd ?? 0),
+  } as const;
 
   const movimentacoesChart = [
     {
       label: "Ent",
-      value: movCounts.E,
+      value: Number(movimentacoesSummary.entradas_count ?? 0),
       tone: "success" as const,
-      title: `Entradas: ${movCounts.E} | Qtd.: ${movQty.E.toFixed(2)}`,
+      title: `Entradas: ${Number(movimentacoesSummary.entradas_count ?? 0)} | Qtd.: ${Number(movimentacoesSummary.entradas_qtd ?? 0).toFixed(2)}`,
     },
     {
       label: "Sai",
-      value: movCounts.S,
+      value: Number(movimentacoesSummary.saidas_count ?? 0),
       tone: "danger" as const,
       title: `Saídas: ${movCounts.S} | Qtd.: ${movQty.S.toFixed(2)}`,
     },
     {
       label: "Aju",
-      value: movCounts.A,
+      value: Number(movimentacoesSummary.ajustes_count ?? 0),
       tone: "warning" as const,
-      title: `Ajustes: ${movCounts.A} | Qtd.: ${movQty.A.toFixed(2)}`,
+      title: `Ajustes: ${Number(movimentacoesSummary.ajustes_count ?? 0)} | Qtd.: ${Number(movimentacoesSummary.ajustes_qtd ?? 0).toFixed(2)}`,
     },
   ];
 
   return (
     <div className="flex flex-col gap-6">
-      <Card className="overflow-hidden border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-0 shadow-[var(--shadow-soft)]">
-        <div className="relative overflow-hidden bg-gradient-to-br from-[color:var(--tone-info-bg)] via-[color:var(--color-surface)] to-[color:var(--tone-success-bg)] px-6 py-7 text-[color:var(--color-fg)] sm:px-8">
-          <div className="pointer-events-none absolute -left-24 top-0 h-56 w-56 rounded-full bg-sky-500/12 blur-3xl" />
-          <div className="pointer-events-none absolute -right-14 top-8 h-52 w-52 rounded-full bg-emerald-500/12 blur-3xl" />
-          <div className="relative">
+      <Card className="overflow-hidden p-0">
+        <div className="px-6 py-7 text-[color:var(--color-fg)] sm:px-8">
+          <div>
             <p className="text-xs uppercase tracking-[0.24em] text-[color:var(--color-muted)]">
-              Painel ClassOps
+              Painel operacional
             </p>
             <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
               <h1 className="max-w-3xl text-3xl font-semibold leading-tight md:text-4xl">
                 Olá, {tecnico.nome_tec}. Acompanhe aulas e estoque com mais clareza.
               </h1>
-              <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm text-[color:var(--color-fg)] shadow-[var(--shadow-soft)]">
+              <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3 text-sm text-[color:var(--color-fg)]">
                 {new Intl.DateTimeFormat("pt-BR", { dateStyle: "full" }).format(new Date())}
               </div>
             </div>
@@ -274,15 +374,15 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             </p>
 
             <div className="mt-6 grid gap-3 sm:grid-cols-3">
-              <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3">
+              <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-4 py-3">
                 <p className="text-xs uppercase tracking-[0.18em] text-[color:var(--color-muted)]">Aulas hoje</p>
                 <p className="mt-2 text-2xl font-semibold">{aulasHojeTotal}</p>
               </div>
-              <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-4 py-3">
+              <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--color-surface-muted)] px-4 py-3">
                 <p className="text-xs uppercase tracking-[0.18em] text-[color:var(--tone-info-fg)]">Próximas</p>
                 <p className="mt-2 text-2xl font-semibold text-[color:var(--tone-info-fg)]">{aulasFuturasTotal}</p>
               </div>
-              <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-4 py-3">
+              <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-warning-border)] bg-[color:var(--color-surface-muted)] px-4 py-3">
                 <p className="text-xs uppercase tracking-[0.18em] text-[color:var(--tone-warning-fg)]">Concluídas</p>
                 <p className="mt-2 text-2xl font-semibold text-[color:var(--tone-warning-fg)]">{aulasPassadasTotal}</p>
               </div>
@@ -299,11 +399,11 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               </p>
               <p className="flex items-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--tone-violet-border)] bg-[color:var(--tone-violet-bg)] px-3 py-2 text-[color:var(--tone-violet-fg)]">
                 <Icons.box aria-hidden="true" className="h-4 w-4" />
-                Itens em estoque: <strong>{itensEstoqueCount.count ?? 0}</strong>
+                Itens em estoque: <strong>{itensEstoqueTotal}</strong>
               </p>
               <p className="flex items-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] px-3 py-2 text-[color:var(--tone-success-fg)]">
                 <Icons.chart aria-hidden="true" className="h-4 w-4" />
-                Movimentações no mês: <strong>{movimentacoesMesCount.count ?? 0}</strong>
+                Movimentações no mês: <strong>{movimentacoesMesTotal}</strong>
               </p>
             </>
           ) : (
@@ -314,27 +414,18 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
               </p>
               <p className="flex items-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--tone-violet-border)] bg-[color:var(--tone-violet-bg)] px-3 py-2 text-[color:var(--tone-violet-fg)]">
                 <Icons.calendar aria-hidden="true" className="h-4 w-4" />
-                Aulas no mês: <strong>{aulasMes.length}</strong>
+                Aulas no mês: <strong>{aulasMesTotal}</strong>
               </p>
               <p className="flex items-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] px-3 py-2 text-[color:var(--tone-success-fg)]">
                 <Icons.chart aria-hidden="true" className="h-4 w-4" />
-                Movimentações no mês: <strong>{movimentacoesMesCount.count ?? 0}</strong>
+                Movimentações no mês: <strong>{movimentacoesMesTotal}</strong>
               </p>
             </>
           )}
         </div>
       </Card>
 
-      {params.message ? (
-        <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-success)]/30 bg-[color:var(--color-success)]/10 px-4 py-3 text-sm text-[color:var(--color-success)]">
-          {params.message}
-        </div>
-      ) : null}
-      {params.error ? (
-        <div className="rounded-[var(--radius-lg)] border border-[color:var(--color-danger)]/30 bg-[color:var(--color-danger)]/10 px-4 py-3 text-sm text-[color:var(--color-danger)]">
-          {params.error}
-        </div>
-      ) : null}
+      <FeedbackBanner error={params.error} message={params.message} />
 
       {isAdmin ? (
         <>
@@ -380,13 +471,13 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
             />
             <MetricCard
               title="Itens em estoque"
-              value={String(itensEstoqueCount.count ?? 0)}
+              value={String(itensEstoqueTotal)}
               hint="Catálogo de materiais"
               emphasis="violet"
             />
             <MetricCard
               title="Movimentações no mês"
-              value={String(movimentacoesMesCount.count ?? 0)}
+              value={String(movimentacoesMesTotal)}
               hint="Entradas, saídas e ajustes"
               emphasis="success"
             />
@@ -414,7 +505,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           />
           <MetricCard
             title="Movimentações no mês"
-            value={String(movimentacoesMesCount.count ?? 0)}
+            value={String(movimentacoesMesTotal)}
             hint="Controle de materiais"
             emphasis="warning"
           />
@@ -430,7 +521,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
                 Volume diário e distribuição por dia da semana (mês atual).
               </p>
             </div>
-            <span className="text-sm text-[color:var(--color-muted)]">{aulasMes.length} aulas</span>
+            <span className="text-sm text-[color:var(--color-muted)]">{aulasMesTotal} aulas</span>
           </div>
           <div className="mt-4 space-y-3">
             <AreaSparkline
@@ -468,7 +559,7 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           </div>
           <p className="mt-3 text-xs text-[color:var(--color-muted)]">
             Observação: quantidades no tooltip consideram somatório do mês.
-            {movSampled ? ` Gráfico diário: amostra de até ${MOV_DAILY_SAMPLE_LIMIT} registros.` : ""}
+            Os totais e gráficos já chegam agregados do banco para reduzir payload.
           </p>
         </Card>
       </section>
@@ -612,14 +703,18 @@ export default async function DashboardPage({ searchParams }: DashboardPageProps
           <div className="mt-5 space-y-3 text-sm">
             <p className="rounded-[var(--radius-lg)] border border-[color:var(--tone-violet-border)] bg-[color:var(--tone-violet-bg)] px-3 py-2 text-[color:var(--tone-violet-fg)]">
               Itens cadastrados:{" "}
-              <strong>{itensEstoqueCount.count ?? 0}</strong>
+              <strong>{itensEstoqueTotal}</strong>
             </p>
             <p className="rounded-[var(--radius-lg)] border border-[color:var(--tone-success-border)] bg-[color:var(--tone-success-bg)] px-3 py-2 text-[color:var(--tone-success-fg)]">
               Movimentações no mês:{" "}
-              <strong>{movimentacoesMesCount.count ?? 0}</strong>
+              <strong>{movimentacoesMesTotal}</strong>
+            </p>
+            <p className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-3 py-2 text-[color:var(--tone-info-fg)]">
+              Saldo consolidado:{" "}
+              <strong>{formatMetricNumber(saldoEstoqueTotal)}</strong>
             </p>
             <p className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] px-3 py-2 text-[color:var(--color-muted)]">
-              Acesse o módulo de estoque para registrar entradas, saídas e ajustes.
+              Acesse o módulo de estoque para registrar entradas, saídas, ajustes e sincronizações de aula com histórico preservado.
             </p>
           </div>
         </Card>

@@ -2,36 +2,36 @@
 
 :root {
   color-scheme: dark;
-  --color-bg: #0a0b0f;
-  --color-surface: #12141b;
-  --color-surface-muted: #171a24;
-  --color-border: #262b3a;
+  --color-bg: #0d1016;
+  --color-surface: #151922;
+  --color-surface-muted: #1b2130;
+  --color-border: #293244;
   --color-fg: #f4f6fb;
-  --color-muted: #a5afc3;
-  --color-accent: #3f79d6;
-  --color-accent-hover: #356ac2;
-  --color-success: #3ddc97;
-  --color-danger: #ff5c5c;
-  --color-danger-hover: #e23c3c;
-  --tone-info-fg: #bae6fd;
-  --tone-info-bg: rgba(14, 165, 233, 0.12);
-  --tone-info-border: rgba(14, 165, 233, 0.35);
-  --tone-success-fg: #a7f3d0;
-  --tone-success-bg: rgba(16, 185, 129, 0.12);
-  --tone-success-border: rgba(16, 185, 129, 0.35);
-  --tone-warning-fg: #fde68a;
-  --tone-warning-bg: rgba(245, 158, 11, 0.12);
-  --tone-warning-border: rgba(245, 158, 11, 0.35);
-  --tone-danger-fg: #fecdd3;
-  --tone-danger-bg: rgba(244, 63, 94, 0.12);
-  --tone-danger-border: rgba(244, 63, 94, 0.35);
-  --tone-violet-fg: #ddd6fe;
-  --tone-violet-bg: rgba(139, 92, 246, 0.12);
-  --tone-violet-border: rgba(139, 92, 246, 0.35);
+  --color-muted: #9da8be;
+  --color-accent: #4072c8;
+  --color-accent-hover: #345fa8;
+  --color-success: #2fb67a;
+  --color-danger: #d95c63;
+  --color-danger-hover: #bf4950;
+  --tone-info-fg: #9bd0ff;
+  --tone-info-bg: rgba(64, 114, 200, 0.12);
+  --tone-info-border: rgba(64, 114, 200, 0.3);
+  --tone-success-fg: #8edfb9;
+  --tone-success-bg: rgba(47, 182, 122, 0.12);
+  --tone-success-border: rgba(47, 182, 122, 0.28);
+  --tone-warning-fg: #eecb82;
+  --tone-warning-bg: rgba(214, 154, 52, 0.12);
+  --tone-warning-border: rgba(214, 154, 52, 0.28);
+  --tone-danger-fg: #f0b1b5;
+  --tone-danger-bg: rgba(217, 92, 99, 0.12);
+  --tone-danger-border: rgba(217, 92, 99, 0.28);
+  --tone-violet-fg: #c7c0f4;
+  --tone-violet-bg: rgba(111, 101, 197, 0.12);
+  --tone-violet-border: rgba(111, 101, 197, 0.28);
   --radius-xl: 20px;
   --radius-lg: 14px;
-  --shadow-soft: 0 14px 30px rgba(0, 0, 0, 0.35);
-  --shadow-card: 0 24px 52px rgba(0, 0, 0, 0.55);
+  --shadow-soft: 0 12px 28px rgba(5, 10, 20, 0.22);
+  --shadow-card: 0 18px 36px rgba(5, 10, 20, 0.3);
 }
 
 :root[data-theme="light"] {
@@ -86,21 +86,20 @@
 body {
   background-color: var(--color-bg);
   background-image:
-    radial-gradient(900px circle at 5% -20%, rgba(255, 255, 255, 0.08), transparent 46%),
-    radial-gradient(700px circle at 92% 0%, rgba(255, 255, 255, 0.04), transparent 45%),
-    linear-gradient(180deg, #0b0c12 0%, #07070a 62%, #050507 100%);
+    linear-gradient(180deg, rgba(64, 114, 200, 0.08) 0%, transparent 12%),
+    linear-gradient(180deg, #10141c 0%, #0d1016 38%, #0b0d12 100%);
   color: var(--color-fg);
   font-family: var(--font-sans), system-ui, sans-serif;
   min-height: 100vh;
   letter-spacing: -0.01em;
+  line-height: 1.45;
   text-rendering: optimizeLegibility;
 }
 
 html[data-theme="light"] body {
   background-image:
-    radial-gradient(900px circle at 8% -10%, rgba(37, 99, 235, 0.10), transparent 45%),
-    radial-gradient(800px circle at 92% 10%, rgba(16, 185, 129, 0.08), transparent 46%),
-    linear-gradient(180deg, #ffffff 0%, #f6f7fb 60%, #f2f4fa 100%);
+    linear-gradient(180deg, rgba(64, 114, 200, 0.08) 0%, transparent 12%),
+    linear-gradient(180deg, #ffffff 0%, #f5f7fb 62%, #eff2f7 100%);
 }
 
 ::selection {

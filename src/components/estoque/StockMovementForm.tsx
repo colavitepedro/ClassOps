@@ -7,24 +7,8 @@ import { FkAutocomplete } from "@/components/ui/fk-autocomplete";
 import { Icons } from "@/components/ui/icons";
 import { Input } from "@/components/ui/input";
 
-type LabOption = {
-  id_lab: number;
-  nome_lab: string;
-};
-
-type MovementItemOption = {
-  id_item: number;
-  nome_item: string;
-  unidade_medida: string;
-  tipo_controle: "B" | "C";
-  lab_ids: number[];
-};
-
 type StockMovementFormProps = {
   action: (formData: FormData) => void | Promise<void>;
-  labs: LabOption[];
-  items: MovementItemOption[];
-  aulaOptions: string[];
   buttonClassName: string;
 };
 
@@ -42,49 +26,15 @@ function parseIdToken(value: string) {
   return parsed;
 }
 
-function toItemOptionLabel(item: MovementItemOption) {
-  return `${item.nome_item} (${item.unidade_medida}) [${item.tipo_controle}] | #${item.id_item}`;
-}
-
 export function StockMovementForm({
   action,
-  labs,
-  items,
-  aulaOptions,
   buttonClassName,
 }: StockMovementFormProps) {
   const [labLookupValue, setLabLookupValue] = React.useState("");
-
-  const selectedLabId = React.useMemo(() => parseIdToken(labLookupValue), [labLookupValue]);
-
-  const allItemOptions = React.useMemo(
-    () => items.map(toItemOptionLabel).sort((a, b) => a.localeCompare(b, "pt-BR")),
-    [items],
+  const selectedLabId = React.useMemo(
+    () => parseIdToken(labLookupValue),
+    [labLookupValue],
   );
-
-  const scopedItems = React.useMemo(() => {
-    if (!selectedLabId) {
-      return [] as MovementItemOption[];
-    }
-
-    return items.filter((item) => item.lab_ids.includes(selectedLabId));
-  }, [items, selectedLabId]);
-
-  const filteredItemOptions = React.useMemo(() => {
-    if (!selectedLabId) {
-      return allItemOptions;
-    }
-
-    if (scopedItems.length === 0) {
-      return allItemOptions;
-    }
-
-    return scopedItems
-      .map(toItemOptionLabel)
-      .sort((a, b) => a.localeCompare(b, "pt-BR"));
-  }, [allItemOptions, scopedItems, selectedLabId]);
-
-  const showingFallbackCatalog = Boolean(selectedLabId && scopedItems.length === 0);
 
   return (
     <form action={action} className="mt-4 space-y-3">
@@ -92,7 +42,7 @@ export function StockMovementForm({
         <FkAutocomplete
           name="lab_search"
           placeholder="Digite o laboratório (nome ou #ID)"
-          options={labs.map((lab) => `${lab.nome_lab} | #${lab.id_lab}`)}
+          lookupEndpoint="/api/lookups/laboratorios"
           onValueChange={setLabLookupValue}
           required
         />
@@ -105,27 +55,24 @@ export function StockMovementForm({
         <FkAutocomplete
           name="item_search"
           placeholder="Digite o item movimentável (nome ou #ID)"
-          options={filteredItemOptions}
+          lookupEndpoint="/api/lookups/itens"
+          lookupParams={{
+            lab_id: selectedLabId ?? undefined,
+            only_movable: true,
+          }}
+          emptyMessage={
+            selectedLabId
+              ? "Nenhum item movimentável encontrado para este laboratório."
+              : "Nenhum item encontrado."
+          }
           required
         />
-        {selectedLabId ? (
-          <p className="px-1 text-xs text-[color:var(--color-muted)]">
-            {showingFallbackCatalog
-              ? "Não há itens com histórico nesse laboratório. Exibindo catálogo permitido."
-              : `${scopedItems.length} item(ns) disponível(is) para o laboratório selecionado.`}
-          </p>
-        ) : (
-          <p className="px-1 text-xs text-[color:var(--color-muted)]">
-            Selecione o laboratório primeiro para priorizar os itens desse estoque.
-          </p>
-        )}
-      </div>
-
-      {items.length === 0 ? (
-        <p className="text-xs text-[color:var(--color-muted)]">
-          Nenhum reagente/consumível disponível para movimentação.
+        <p className="px-1 text-xs text-[color:var(--color-muted)]">
+          {selectedLabId
+            ? "A lista prioriza os itens já presentes no laboratório selecionado."
+            : "Selecione o laboratório primeiro para filtrar os itens do estoque correspondente."}
         </p>
-      ) : null}
+      </div>
 
       <div className="grid grid-cols-2 gap-3">
         <select
@@ -162,7 +109,13 @@ export function StockMovementForm({
         <FkAutocomplete
           name="id_aula"
           placeholder="Aula vinculada (opcional) - digite nome ou #ID"
-          options={aulaOptions}
+          lookupEndpoint="/api/lookups/aulas"
+          lookupParams={{ lab_id: selectedLabId ?? undefined }}
+          emptyMessage={
+            selectedLabId
+              ? "Nenhuma aula encontrada para este laboratório."
+              : "Selecione um laboratório para filtrar as aulas."
+          }
         />
         <p className="px-1 text-xs text-[color:var(--color-muted)]">
           A aula vinculada precisa ser do mesmo laboratório da movimentação.

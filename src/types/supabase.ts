@@ -1,4 +1,4 @@
-export type Json =
+﻿export type Json =
   | string
   | number
   | boolean
@@ -21,6 +21,7 @@ export type Database = {
           fim_aula: string
           id_aula: number
           id_lab: number
+          id_tec_criador: number
           id_turma: number
           inicio_aula: string
           observacoes: string | null
@@ -31,6 +32,7 @@ export type Database = {
           fim_aula: string
           id_aula?: number
           id_lab: number
+          id_tec_criador?: number
           id_turma: number
           inicio_aula: string
           observacoes?: string | null
@@ -41,6 +43,7 @@ export type Database = {
           fim_aula?: string
           id_aula?: number
           id_lab?: number
+          id_tec_criador?: number
           id_turma?: number
           inicio_aula?: string
           observacoes?: string | null
@@ -52,6 +55,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "laboratorio"
             referencedColumns: ["id_lab"]
+          },
+          {
+            foreignKeyName: "aula_id_tec_criador_fkey"
+            columns: ["id_tec_criador"]
+            isOneToOne: false
+            referencedRelation: "tecnico"
+            referencedColumns: ["id_tec"]
           },
           {
             foreignKeyName: "aula_id_turma_fkey"
@@ -128,40 +138,65 @@ export type Database = {
         Row: {
           cor_hex: string | null
           id_curso: number
+          id_tec_criador: number
           nome: string
+          observacoes: string | null
         }
         Insert: {
           cor_hex?: string | null
           id_curso?: number
+          id_tec_criador?: number
           nome: string
+          observacoes?: string | null
         }
         Update: {
           cor_hex?: string | null
           id_curso?: number
+          id_tec_criador?: number
           nome?: string
+          observacoes?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "curso_id_tec_criador_fkey"
+            columns: ["id_tec_criador"]
+            isOneToOne: false
+            referencedRelation: "tecnico"
+            referencedColumns: ["id_tec"]
+          },
+        ]
       }
       disciplina: {
         Row: {
           cor_hex: string | null
           id_disciplina: number
+          id_tec_criador: number
           nome: string
           observacoes: string | null
         }
         Insert: {
           cor_hex?: string | null
           id_disciplina?: number
+          id_tec_criador?: number
           nome: string
           observacoes?: string | null
         }
         Update: {
           cor_hex?: string | null
           id_disciplina?: number
+          id_tec_criador?: number
           nome?: string
           observacoes?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "disciplina_id_tec_criador_fkey"
+            columns: ["id_tec_criador"]
+            isOneToOne: false
+            referencedRelation: "tecnico"
+            referencedColumns: ["id_tec"]
+          },
+        ]
       }
       equipamento: {
         Row: {
@@ -298,26 +333,23 @@ export type Database = {
       }
       item_estoque: {
         Row: {
-          id_tec_criador: number
           id_item: number
+          id_tec_criador: number
           nome_item: string
-          observacoes: string | null
           tipo_controle: Database["public"]["Enums"]["tipo_controle_enum"]
           unidade_medida: string
         }
         Insert: {
-          id_tec_criador?: number
           id_item?: number
+          id_tec_criador?: number
           nome_item: string
-          observacoes?: string | null
           tipo_controle: Database["public"]["Enums"]["tipo_controle_enum"]
           unidade_medida: string
         }
         Update: {
-          id_tec_criador?: number
           id_item?: number
+          id_tec_criador?: number
           nome_item?: string
-          observacoes?: string | null
           tipo_controle?: Database["public"]["Enums"]["tipo_controle_enum"]
           unidade_medida?: string
         }
@@ -427,6 +459,7 @@ export type Database = {
       }
       movimentacao_estoque: {
         Row: {
+          aula_snapshot: Json | null
           data_movimentacao: string
           direcao_ajuste: string | null
           id_aula: number | null
@@ -435,10 +468,12 @@ export type Database = {
           id_movimentacao: number
           id_tec: number
           observacao: string | null
+          origem_movimentacao: Database["public"]["Enums"]["origem_movimentacao_enum"]
           qtd_movimentacao: number
           tipo_movimentacao: Database["public"]["Enums"]["tipo_movimentacao_enum"]
         }
         Insert: {
+          aula_snapshot?: Json | null
           data_movimentacao?: string
           direcao_ajuste?: string | null
           id_aula?: number | null
@@ -447,10 +482,12 @@ export type Database = {
           id_movimentacao?: number
           id_tec: number
           observacao?: string | null
+          origem_movimentacao?: Database["public"]["Enums"]["origem_movimentacao_enum"]
           qtd_movimentacao: number
           tipo_movimentacao: Database["public"]["Enums"]["tipo_movimentacao_enum"]
         }
         Update: {
+          aula_snapshot?: Json | null
           data_movimentacao?: string
           direcao_ajuste?: string | null
           id_aula?: number | null
@@ -459,6 +496,7 @@ export type Database = {
           id_movimentacao?: number
           id_tec?: number
           observacao?: string | null
+          origem_movimentacao?: Database["public"]["Enums"]["origem_movimentacao_enum"]
           qtd_movimentacao?: number
           tipo_movimentacao?: Database["public"]["Enums"]["tipo_movimentacao_enum"]
         }
@@ -490,19 +528,30 @@ export type Database = {
         Row: {
           email: string | null
           id_prof: number
+          id_tec_criador: number
           nome: string
         }
         Insert: {
           email?: string | null
           id_prof?: number
+          id_tec_criador?: number
           nome: string
         }
         Update: {
           email?: string | null
           id_prof?: number
+          id_tec_criador?: number
           nome?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "professor_id_tec_criador_fkey"
+            columns: ["id_tec_criador"]
+            isOneToOne: false
+            referencedRelation: "tecnico"
+            referencedColumns: ["id_tec"]
+          },
+        ]
       }
       professor_telefone: {
         Row: {
@@ -642,6 +691,7 @@ export type Database = {
           cor_hex: string
           id_curso: number
           id_disciplina: number
+          id_tec_criador: number
           id_turma: number
           semestre_letivo: number
           turno: string | null
@@ -652,6 +702,7 @@ export type Database = {
           cor_hex?: string
           id_curso: number
           id_disciplina: number
+          id_tec_criador?: number
           id_turma?: number
           semestre_letivo: number
           turno?: string | null
@@ -662,6 +713,7 @@ export type Database = {
           cor_hex?: string
           id_curso?: number
           id_disciplina?: number
+          id_tec_criador?: number
           id_turma?: number
           semestre_letivo?: number
           turno?: string | null
@@ -680,6 +732,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "disciplina"
             referencedColumns: ["id_disciplina"]
+          },
+          {
+            foreignKeyName: "turma_id_tec_criador_fkey"
+            columns: ["id_tec_criador"]
+            isOneToOne: false
+            referencedRelation: "tecnico"
+            referencedColumns: ["id_tec"]
           },
         ]
       }
@@ -721,6 +780,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      aula_has_pending_stock_sync: {
+        Args: { p_id_aula: number }
+        Returns: boolean
+      }
+      aula_has_stock_sync_history: {
+        Args: { p_id_aula: number }
+        Returns: boolean
+      }
+      build_aula_snapshot: { Args: { p_id_aula: number }; Returns: Json }
+      can_access_aula: {
+        Args: { p_id_aula: number; p_user_id?: string }
+        Returns: boolean
+      }
+      can_access_estoque: {
+        Args: { p_id_estoque: number; p_user_id?: string }
+        Returns: boolean
+      }
+      can_access_lab: {
+        Args: { p_id_lab: number; p_user_id?: string }
+        Returns: boolean
+      }
+      can_insert_tecnico_email: { Args: { p_id_tec: number }; Returns: boolean }
       create_item_estoque_full: {
         Args: {
           p_cas?: string
@@ -741,7 +822,228 @@ export type Database = {
         }
         Returns: number
       }
+      current_tecnico_id: { Args: { p_user_id?: string }; Returns: number }
+      get_dashboard_aulas_daily_counts: {
+        Args: { p_month_end?: string; p_month_start?: string }
+        Returns: {
+          aulas_count: number
+          day_date: string
+        }[]
+      }
+      get_dashboard_aulas_snapshot: {
+        Args: {
+          p_limit?: number
+          p_month_end?: string
+          p_month_start?: string
+          p_today?: string
+        }
+        Returns: {
+          ano: number
+          aulas_futuras_count: number
+          aulas_hoje_count: number
+          aulas_mes_count: number
+          codigo_turma: string
+          data_aula: string
+          disciplina_nome: string
+          fim_aula: string
+          id_aula: number
+          id_lab: number
+          id_turma: number
+          inicio_aula: string
+          nome_lab: string
+          professor_nome: string
+          semestre_letivo: number
+          turno: string
+        }[]
+      }
+      get_dashboard_movimentacao_daily_counts: {
+        Args: { p_month_end?: string; p_month_start?: string }
+        Returns: {
+          day_date: string
+          movimentacoes_count: number
+        }[]
+      }
+      get_dashboard_movimentacao_summary: {
+        Args: { p_month_end?: string; p_month_start?: string }
+        Returns: {
+          ajustes_count: number
+          ajustes_qtd: number
+          entradas_count: number
+          entradas_qtd: number
+          saidas_count: number
+          saidas_qtd: number
+          total_count: number
+        }[]
+      }
+      get_estoque_dashboard_metrics: {
+        Args: { p_month_start?: string }
+        Returns: {
+          item_count: number
+          labs_count: number
+          movimentacoes_mes: number
+          saldo_total: number
+        }[]
+      }
       is_active_tecnico: { Args: { p_user_id?: string }; Returns: boolean }
+      is_admin: { Args: { p_user_id?: string }; Returns: boolean }
+      list_aula_item_operacional: {
+        Args: { p_id_aula: number }
+        Returns: {
+          divergencia: number
+          id_item: number
+          nome_item: string
+          qtd_planejada: number
+          qtd_sincronizada: number
+          qtd_usada: number
+          saldo_atual_lab: number
+          tipo_controle: Database["public"]["Enums"]["tipo_controle_enum"]
+          unidade_medida: string
+        }[]
+      }
+      list_aulas_agenda: {
+        Args: {
+          p_end_date: string
+          p_lab_id?: number
+          p_now_minutes?: number
+          p_query?: string
+          p_start_date: string
+          p_status?: string
+          p_today?: string
+          p_turma_id?: number
+        }
+        Returns: {
+          ano: number
+          codigo_turma: string
+          cor_hex: string
+          data_aula: string
+          disciplina_nome: string
+          fim_aula: string
+          id_aula: number
+          id_lab: number
+          id_turma: number
+          inicio_aula: string
+          is_finalizada: boolean
+          nome_lab: string
+          observacoes: string
+          professor_nome: string
+          semestre_letivo: number
+          turno: string
+        }[]
+      }
+      list_estoque_consulta: {
+        Args: {
+          p_lab_id?: number
+          p_ordem?: string
+          p_page?: number
+          p_page_size?: number
+          p_query?: string
+          p_saldo?: string
+          p_tipo?: string
+        }
+        Returns: {
+          id_item: number
+          id_lab: number
+          id_tec_criador: number
+          nome_item: string
+          nome_lab: string
+          quantidade_atual: number
+          tipo_controle: Database["public"]["Enums"]["tipo_controle_enum"]
+          total_count: number
+          unidade_medida: string
+        }[]
+      }
+      list_movimentacoes_estoque: {
+        Args: {
+          p_aula?: string
+          p_data_fim?: string
+          p_data_inicio?: string
+          p_id_aula?: number
+          p_item_id?: number
+          p_lab_id?: number
+          p_page?: number
+          p_page_size?: number
+          p_query?: string
+          p_tipo?: string
+        }
+        Returns: {
+          ano: number
+          aula_data: string
+          aula_inicio: string
+          aula_snapshot: Json
+          codigo_turma: string
+          data_movimentacao: string
+          direcao_ajuste: string
+          disciplina_nome: string
+          id_aula: number
+          id_item: number
+          id_lab: number
+          id_movimentacao: number
+          id_turma: number
+          nome_item: string
+          nome_lab: string
+          observacao: string
+          origem_movimentacao: Database["public"]["Enums"]["origem_movimentacao_enum"]
+          qtd_movimentacao: number
+          semestre_letivo: number
+          tecnico_nome: string
+          tipo_controle: Database["public"]["Enums"]["tipo_controle_enum"]
+          tipo_movimentacao: Database["public"]["Enums"]["tipo_movimentacao_enum"]
+          total_count: number
+          turno: string
+          unidade_medida: string
+        }[]
+      }
+      lookup_aulas: {
+        Args: { p_lab_id?: number; p_limit?: number; p_query?: string }
+        Returns: {
+          ano: number
+          codigo_turma: string
+          data_aula: string
+          disciplina_nome: string
+          fim_aula: string
+          id_aula: number
+          id_turma: number
+          inicio_aula: string
+          professor_nome: string
+          semestre_letivo: number
+          turno: string
+        }[]
+      }
+      lookup_itens: {
+        Args: {
+          p_lab_id?: number
+          p_limit?: number
+          p_only_movable?: boolean
+          p_query?: string
+        }
+        Returns: {
+          id_item: number
+          nome_item: string
+          tem_no_laboratorio: boolean
+          tipo_controle: Database["public"]["Enums"]["tipo_controle_enum"]
+          unidade_medida: string
+        }[]
+      }
+      lookup_laboratorios: {
+        Args: { p_limit?: number; p_query?: string }
+        Returns: {
+          id_lab: number
+          local_lab: string
+          nome_lab: string
+        }[]
+      }
+      lookup_turmas: {
+        Args: { p_limit?: number; p_query?: string }
+        Returns: {
+          ano: number
+          codigo_turma: string
+          disciplina_nome: string
+          id_turma: number
+          professor_nome: string
+          semestre_letivo: number
+          turno: string
+        }[]
+      }
       register_stock_movement: {
         Args: {
           p_direcao_ajuste?: string
@@ -749,13 +1051,26 @@ export type Database = {
           p_id_item: number
           p_id_lab: number
           p_observacao?: string
+          p_origem_movimentacao?: Database["public"]["Enums"]["origem_movimentacao_enum"]
           p_qtd: number
           p_tipo_movimentacao: Database["public"]["Enums"]["tipo_movimentacao_enum"]
         }
         Returns: number
       }
+      show_limit: { Args: never; Returns: number }
+      show_trgm: { Args: { "": string }; Returns: string[] }
+      sync_aula_stock_usage: {
+        Args: { p_id_aula: number }
+        Returns: {
+          acao: string
+          delta_aplicado: number
+          id_item: number
+          movimento_gerado: number
+        }[]
+      }
     }
     Enums: {
+      origem_movimentacao_enum: "manual" | "aula_sync"
       tipo_controle_enum: "A" | "B" | "C"
       tipo_movimentacao_enum: "E" | "S" | "A"
     }
@@ -885,6 +1200,7 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
+      origem_movimentacao_enum: ["manual", "aula_sync"],
       tipo_controle_enum: ["A", "B", "C"],
       tipo_movimentacao_enum: ["E", "S", "A"],
     },
