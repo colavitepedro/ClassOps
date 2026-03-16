@@ -75,23 +75,18 @@ export function StockMovementsPanel({
   buttonClassName,
 }: StockMovementsPanelProps) {
   return (
-    <section className="space-y-6">
-      <Card className="p-5 sm:p-6">
+    <section className="space-y-7">
+      <Card className="p-6 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-              Painel de últimas movimentações
-            </h2>
-            <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-              Feed paginado por data decrescente, com filtros por origem, item, aula e período.
-            </p>
-          </div>
+          <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+            Últimas movimentações
+          </h2>
           <Link
             href={buildStockHref({
               tab: "movements",
               lab: selectedLabId,
             })}
-            className="rounded-full border border-[color:var(--color-border)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)]"
+            className="inline-flex min-h-10 items-center rounded-full border border-[color:var(--color-border)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)]"
           >
             Limpar filtros
           </Link>
@@ -100,7 +95,7 @@ export function StockMovementsPanel({
         <form
           action="/dashboard/estoque"
           method="get"
-          className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3"
+          className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-3"
         >
           <input type="hidden" name="tab" value="movements" />
           <input type="hidden" name="lab" value={selectedLabId} />
@@ -183,7 +178,7 @@ export function StockMovementsPanel({
             <label className="text-xs font-semibold uppercase tracking-[0.18em] text-[color:var(--color-muted)]">
               Período
             </label>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <Input
                 name="mov_inicio"
                 type="date"
@@ -203,7 +198,7 @@ export function StockMovementsPanel({
             <Button
               type="submit"
               variant="secondary"
-              className={`w-full md:w-auto md:min-w-[180px] ${buttonClassName}`}
+              className={`h-11 w-full md:w-auto md:min-w-[180px] ${buttonClassName}`}
             >
               <Icons.filter className="h-4 w-4" aria-hidden="true" />
               Aplicar filtros
@@ -212,14 +207,14 @@ export function StockMovementsPanel({
         </form>
       </Card>
 
-      <Card className="p-5 sm:p-6">
+      <Card className="p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
               Histórico recente
             </h2>
             <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-              Laboratório ativo: {selectedLabLabel}
+              Laboratório: {selectedLabLabel}
             </p>
           </div>
           <span className="text-sm text-[color:var(--color-muted)]">
@@ -228,7 +223,7 @@ export function StockMovementsPanel({
         </div>
 
         {rows.length > 0 ? (
-          <div className="mt-4 space-y-3">
+          <div className="mt-5 space-y-4">
             {rows.map((row) => {
               const movTag = movementTag(
                 row.tipo_movimentacao,
@@ -240,10 +235,10 @@ export function StockMovementsPanel({
               return (
                 <article
                   key={row.id_movimentacao}
-                  className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4"
+                  className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-5"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="space-y-1">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-sm font-semibold text-[color:var(--color-fg)]">
                           {row.nome_item}
@@ -258,7 +253,7 @@ export function StockMovementsPanel({
                         {formatDateTime(row.data_movimentacao)} · {row.tecnico_nome ?? "-"}
                       </p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2.5">
                       <span
                         className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${origem.className}`}
                       >
@@ -271,7 +266,7 @@ export function StockMovementsPanel({
                       </span>
                       <Link
                         href={detailHref(row.id_item, selectedLabId, currentHref)}
-                        className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] px-3 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
+                        className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[color:var(--color-border)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
                       >
                         <Icons.eye className="h-4 w-4" aria-hidden="true" />
                         Item
@@ -279,7 +274,7 @@ export function StockMovementsPanel({
                     </div>
                   </div>
 
-                  <div className="mt-3 grid gap-3 md:grid-cols-[auto_1fr]">
+                  <div className="mt-4 grid gap-3 md:grid-cols-[auto_1fr]">
                     <p className="text-sm font-semibold text-[color:var(--color-fg)]">
                       Quantidade: {formatNumber(Number(row.qtd_movimentacao ?? 0))}
                     </p>
@@ -292,7 +287,7 @@ export function StockMovementsPanel({
                   </div>
 
                   {row.observacao ? (
-                    <p className="mt-2 text-sm text-[color:var(--color-muted)]">
+                    <p className="mt-3 text-sm text-[color:var(--color-muted)]">
                       {row.observacao}
                     </p>
                   ) : null}
@@ -301,7 +296,7 @@ export function StockMovementsPanel({
             })}
 
             {totalPages > 1 ? (
-              <div className="flex flex-col gap-2 border-t border-[color:var(--color-border)] pt-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex flex-col gap-3 border-t border-[color:var(--color-border)] pt-5 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-sm text-[color:var(--color-muted)]">
                   Página{" "}
                   <strong className="text-[color:var(--color-fg)]">
@@ -315,7 +310,7 @@ export function StockMovementsPanel({
                 <div className="flex gap-2">
                   <Link
                     href={pageHref(activeLab, Math.max(1, filters.page - 1), filters)}
-                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] ${
+                    className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] ${
                       filters.page === 1
                         ? "pointer-events-none border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-muted)] opacity-60"
                         : "border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-fg)]"
@@ -330,7 +325,7 @@ export function StockMovementsPanel({
                       Math.min(totalPages, filters.page + 1),
                       filters,
                     )}
-                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] ${
+                    className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] ${
                       filters.page === totalPages
                         ? "pointer-events-none border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-muted)] opacity-60"
                         : "border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-fg)]"
@@ -348,7 +343,7 @@ export function StockMovementsPanel({
           </div>
         ) : (
           <p className="mt-4 text-sm text-[color:var(--color-muted)]">
-            Nenhuma movimentação encontrada para o laboratório e filtros atuais.
+            Nenhuma movimentação encontrada para o laboratório e os filtros atuais.
           </p>
         )}
       </Card>

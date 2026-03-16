@@ -54,24 +54,24 @@ export function StockOverviewPanel({
 }: StockOverviewPanelProps) {
   return (
     <>
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
-          title="Itens presentes no escopo"
+          title="Itens no escopo"
           value={String(summary.item_count ?? 0)}
           hint={
             activeLab === "all"
               ? "Catálogo com saldo em laboratórios acessíveis"
-              : "Itens com saldo registrado no laboratório ativo"
+              : "Itens com saldo no laboratório ativo"
           }
           emphasis="violet"
         />
         <MetricCard
-          title="Laboratórios no escopo"
+          title="Laboratórios"
           value={String(summary.labs_count ?? 0)}
           hint={
             activeLab === "all"
-              ? "Consolidação permitida nesta visão"
-              : "Operação focada no laboratório ativo"
+              ? "Visão consolidada"
+              : "Laboratório ativo"
           }
           emphasis="info"
         />
@@ -82,48 +82,44 @@ export function StockOverviewPanel({
           emphasis="warning"
         />
         <MetricCard
-          title="Saldo total visível"
+          title="Saldo visível"
           value={formatNumber(Number(summary.saldo_total ?? 0))}
-          hint={`${summary.itens_sem_saldo ?? 0} item(ns) sem saldo e ${summary.itens_criticos ?? 0} com saldo crítico`}
+          hint={`${summary.itens_sem_saldo ?? 0} sem saldo e ${summary.itens_criticos ?? 0} críticos`}
           emphasis="success"
         />
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[0.92fr_1.08fr]">
-        <div className="space-y-6">
-          <Card className="p-5 sm:p-6">
+      <section className="grid gap-7 xl:grid-cols-[0.92fr_1.08fr]">
+        <div className="space-y-7">
+          <Card className="p-6 sm:p-7">
             <div className="flex items-center justify-between gap-3">
-              <div>
-                <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-                  Alertas de reposição
-                </h2>
-                <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-                  Prioriza itens sem saldo e saldos críticos no contexto atual.
-                </p>
-              </div>
+              <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+                Alertas de reposição
+              </h2>
               <Link
                 href={buildStockHref({
                   tab: "balances",
                   lab: selectedLabId ?? firstLabId,
                 })}
-                className="text-sm font-medium text-[color:var(--color-accent)] hover:underline"
+                className="inline-flex min-h-10 items-center rounded-full border border-[color:var(--color-border)] px-4 py-2 text-sm font-medium text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
               >
-                Abrir consulta completa
+                Ver consulta
               </Link>
             </div>
 
             {alerts.length > 0 ? (
-              <div className="mt-4 space-y-3">
+              <div className="mt-5 space-y-4">
                 {alerts.map((row) => {
                   const alert = alertTag(row.alerta_tipo);
                   const tipo = itemTypeTag(row.tipo_controle ?? "C");
+
                   return (
                     <article
                       key={`${row.id_lab}-${row.id_item}`}
-                      className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4"
+                      className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-5"
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="space-y-1">
+                      <div className="flex flex-wrap items-start justify-between gap-4">
+                        <div className="space-y-1.5">
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="text-sm font-semibold text-[color:var(--color-fg)]">
                               {row.nome_item}
@@ -143,6 +139,7 @@ export function StockOverviewPanel({
                             {row.nome_lab} · {row.unidade_medida}
                           </p>
                         </div>
+
                         {row.id_item && row.id_lab ? (
                           <Link
                             href={detailHref(
@@ -150,14 +147,15 @@ export function StockOverviewPanel({
                               row.id_lab,
                               buildStockHref({ tab: "overview", lab: activeLab }),
                             )}
-                            className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] px-3 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
+                            className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[color:var(--color-border)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
                           >
                             <Icons.eye className="h-4 w-4" aria-hidden="true" />
                             Detalhes
                           </Link>
                         ) : null}
                       </div>
-                      <p className="mt-3 text-sm font-semibold text-[color:var(--color-fg)]">
+
+                      <p className="mt-4 text-sm font-semibold text-[color:var(--color-fg)]">
                         Saldo atual: {formatNumber(Number(row.quantidade_atual ?? 0))}
                       </p>
                     </article>
@@ -172,15 +170,10 @@ export function StockOverviewPanel({
           </Card>
 
           {selectedLabId ? (
-            <Card className="p-5 sm:p-6">
-              <div className="space-y-1">
-                <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-                  Registrar movimentação manual
-                </h2>
-                <p className="text-sm text-[color:var(--color-muted)]">
-                  O laboratório ativo já fica travado no formulário para evitar mistura entre estoques.
-                </p>
-              </div>
+            <Card className="p-6 sm:p-7">
+              <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+                Registrar movimentação
+              </h2>
               <StockMovementForm
                 action={registerMovimentacaoEstoque}
                 buttonClassName={buttonClassName}
@@ -193,53 +186,49 @@ export function StockOverviewPanel({
               />
             </Card>
           ) : (
-            <Card className="p-5 sm:p-6">
+            <Card className="p-6 sm:p-7">
               <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-                Movimentação manual
+                Registrar movimentação
               </h2>
               <p className="mt-3 text-sm text-[color:var(--color-muted)]">
-                Selecione um laboratório específico para registrar entradas, saídas ou ajustes.
+                Selecione um laboratório.
               </p>
             </Card>
           )}
         </div>
 
-        <Card className="p-5 sm:p-6">
+        <Card className="p-6 sm:p-7">
           <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-                Últimas movimentações no contexto
-              </h2>
-              <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-                Resumo rápido do histórico mais recente já respeitando o laboratório ativo.
-              </p>
-            </div>
+            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+              Últimas movimentações
+            </h2>
             <Link
               href={buildStockHref({
                 tab: "movements",
                 lab: selectedLabId ?? firstLabId,
               })}
-              className="text-sm font-medium text-[color:var(--color-accent)] hover:underline"
+              className="inline-flex min-h-10 items-center rounded-full border border-[color:var(--color-border)] px-4 py-2 text-sm font-medium text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
             >
-              Abrir painel completo
+              Ver histórico
             </Link>
           </div>
 
           {recentRows.length > 0 ? (
-            <div className="mt-4 space-y-3">
+            <div className="mt-5 space-y-4">
               {recentRows.map((row) => {
                 const movTag = movementTag(
                   row.tipo_movimentacao,
                   row.direcao_ajuste,
                 );
                 const origem = originTag(row.origem_movimentacao);
+
                 return (
                   <article
                     key={row.id_movimentacao}
-                    className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4"
+                    className="rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-5"
                   >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="space-y-1">
+                    <div className="flex flex-wrap items-start justify-between gap-4">
+                      <div className="space-y-1.5">
                         <h3 className="text-sm font-semibold text-[color:var(--color-fg)]">
                           {row.nome_item}
                         </h3>
@@ -247,7 +236,7 @@ export function StockOverviewPanel({
                           {row.nome_lab ?? "-"} · {formatDateTime(row.data_movimentacao)} · {row.tecnico_nome ?? "-"}
                         </p>
                       </div>
-                      <div className="flex flex-wrap gap-2">
+                      <div className="flex flex-wrap gap-2.5">
                         <span
                           className={`inline-flex rounded-full border px-2 py-0.5 text-xs ${origem.className}`}
                         >
@@ -260,7 +249,7 @@ export function StockOverviewPanel({
                         </span>
                       </div>
                     </div>
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
                       <p className="font-semibold text-[color:var(--color-fg)]">
                         Quantidade: {formatNumber(Number(row.qtd_movimentacao ?? 0))}
                       </p>

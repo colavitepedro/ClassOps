@@ -80,23 +80,18 @@ export function StockBalancesPanel({
   deleteItemEstoqueQuick,
 }: StockBalancesPanelProps) {
   return (
-    <section className="space-y-6">
-      <Card className="p-5 sm:p-6">
+    <section className="space-y-7">
+      <Card className="p-6 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-              Consulta por saldo
-            </h2>
-            <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-              Catálogo e saldo do laboratório ativo, paginados no banco.
-            </p>
-          </div>
+          <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+            Consulta por saldo
+          </h2>
           <Link
             href={buildStockHref({
               tab: "balances",
               lab: selectedLabId,
             })}
-            className="rounded-full border border-[color:var(--color-border)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)]"
+            className="inline-flex min-h-10 items-center rounded-full border border-[color:var(--color-border)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-muted)] transition hover:text-[color:var(--color-fg)]"
           >
             Limpar filtros
           </Link>
@@ -105,7 +100,7 @@ export function StockBalancesPanel({
         <form
           action="/dashboard/estoque"
           method="get"
-          className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4"
+          className="mt-6 grid gap-5 md:grid-cols-2 xl:grid-cols-4"
         >
           <input type="hidden" name="tab" value="balances" />
           <input type="hidden" name="lab" value={selectedLabId} />
@@ -172,7 +167,7 @@ export function StockBalancesPanel({
             <Button
               type="submit"
               variant="secondary"
-              className={`w-full md:w-auto md:min-w-[180px] ${buttonClassName}`}
+              className={`h-11 w-full md:w-auto md:min-w-[180px] ${buttonClassName}`}
             >
               <Icons.search className="h-4 w-4" aria-hidden="true" />
               Consultar estoque
@@ -181,7 +176,7 @@ export function StockBalancesPanel({
         </form>
       </Card>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           title="Registros retornados"
           value={String(totalCount)}
@@ -191,7 +186,7 @@ export function StockBalancesPanel({
         <MetricCard
           title="Saldo visível na página"
           value={formatNumber(visibleTotal)}
-          hint="Soma dos itens mostrados agora"
+          hint="Soma dos itens desta página"
           emphasis="success"
         />
         <MetricCard
@@ -208,23 +203,18 @@ export function StockBalancesPanel({
         />
       </section>
 
-      <Card className="p-5 sm:p-6">
+      <Card className="p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
-              Resultado da consulta
-            </h2>
-            <p className="mt-1 text-sm text-[color:var(--color-muted)]">
-              Ajustes e ações rápidas permanecem no mesmo contexto de laboratório.
-            </p>
-          </div>
+          <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+            Resultado da consulta
+          </h2>
           <span className="text-sm text-[color:var(--color-muted)]">
             Página {filters.page} de {totalPages}
           </span>
         </div>
 
         {rows.length > 0 ? (
-          <div className="mt-5 space-y-3">
+          <div className="mt-6 space-y-4">
             {rows.map((row) => {
               const tipo = itemTypeTag(row.tipo_controle);
               const quantidade = Number(row.quantidade_atual ?? 0);
@@ -234,10 +224,10 @@ export function StockBalancesPanel({
               return (
                 <article
                   key={`${row.id_item}-${row.id_lab ?? "sem-lab"}`}
-                  className="rounded-[var(--radius-xl)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-4"
+                  className="rounded-[var(--radius-xl)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] p-5"
                 >
-                  <div className="flex flex-wrap items-start justify-between gap-4">
-                    <div className="space-y-2">
+                  <div className="flex flex-wrap items-start justify-between gap-5">
+                    <div className="space-y-2.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-base font-semibold text-[color:var(--color-fg)]">
                           {row.nome_item}
@@ -258,11 +248,11 @@ export function StockBalancesPanel({
                       </p>
                     </div>
 
-                    <div className="flex flex-col items-end gap-2">
+                    <div className="flex flex-col items-end gap-3">
                       {row.id_lab ? (
                         <Link
                           href={detailHref(row.id_item, row.id_lab, currentHref)}
-                          className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-border)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
+                          className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[color:var(--color-border)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
                         >
                           <Icons.eye className="h-4 w-4" aria-hidden="true" />
                           Detalhes
@@ -287,15 +277,15 @@ export function StockBalancesPanel({
                     </div>
                   </div>
 
-                  <div className="mt-4 grid gap-3 xl:grid-cols-[1fr_1fr_auto]">
+                  <div className="mt-5 grid gap-4 xl:grid-cols-[1fr_1fr_auto]">
                     {canManageCatalog ? (
                       <details className="group">
-                        <summary className="cursor-pointer rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-fg)]">
+                        <summary className="cursor-pointer rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-fg)]">
                           Editar item
                         </summary>
                         <form
                           action={updateItemEstoqueQuick}
-                          className="mt-3 space-y-3 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] p-4"
+                          className="mt-3.5 space-y-3.5 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] p-4"
                         >
                           <input type="hidden" name="id_item" value={row.id_item} />
                           <input type="hidden" name="return_to" value={currentHref} />
@@ -312,7 +302,7 @@ export function StockBalancesPanel({
                           <Button
                             type="submit"
                             variant="secondary"
-                            className={`w-full ${buttonClassName}`}
+                            className={`h-11 w-full ${buttonClassName}`}
                           >
                             Salvar item
                           </Button>
@@ -332,17 +322,17 @@ export function StockBalancesPanel({
                       </div>
                     ) : (
                       <details className="group">
-                        <summary className="cursor-pointer rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-fg)]">
+                        <summary className="cursor-pointer rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-fg)]">
                           Ajustar saldo
                         </summary>
                         <form
                           action={quickAdjustStock}
-                          className="mt-3 space-y-3 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] p-4"
+                          className="mt-3.5 space-y-3.5 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] p-4"
                         >
                           <input type="hidden" name="id_item" value={row.id_item} />
                           <input type="hidden" name="id_lab" value={row.id_lab} />
                           <input type="hidden" name="return_to" value={currentHref} />
-                          <div className="grid grid-cols-2 gap-2">
+                          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                             <select
                               name="direcao_ajuste"
                               defaultValue="+"
@@ -369,7 +359,7 @@ export function StockBalancesPanel({
                           <Button
                             type="submit"
                             variant="secondary"
-                            className={`w-full ${buttonClassName}`}
+                            className={`h-11 w-full ${buttonClassName}`}
                           >
                             Confirmar ajuste
                           </Button>
@@ -388,7 +378,7 @@ export function StockBalancesPanel({
                       >
                         <input type="hidden" name="id_item" value={row.id_item} />
                         <input type="hidden" name="return_to" value={currentHref} />
-                        <button className="rounded-full border border-[color:var(--color-danger)]/40 bg-[color:var(--color-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-danger)]">
+                        <button className="min-h-10 rounded-full border border-[color:var(--color-danger)]/40 bg-[color:var(--color-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-danger)]">
                           Excluir item
                         </button>
                       </ConfirmActionForm>
@@ -405,7 +395,7 @@ export function StockBalancesPanel({
             {totalPages > 1 ? (
               <nav
                 aria-label="Paginação da consulta de estoque"
-                className="flex flex-col gap-2 border-t border-[color:var(--color-border)] pt-4 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 border-t border-[color:var(--color-border)] pt-5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <p className="text-sm text-[color:var(--color-muted)]">
                   Página{" "}
@@ -420,7 +410,7 @@ export function StockBalancesPanel({
                 <div className="flex gap-2">
                   <Link
                     href={pageHref(activeLab, Math.max(1, filters.page - 1), filters)}
-                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] ${
+                    className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] ${
                       filters.page === 1
                         ? "pointer-events-none border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-muted)] opacity-60"
                         : "border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-fg)]"
@@ -435,7 +425,7 @@ export function StockBalancesPanel({
                       Math.min(totalPages, filters.page + 1),
                       filters,
                     )}
-                    className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] ${
+                    className={`inline-flex min-h-10 items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] ${
                       filters.page === totalPages
                         ? "pointer-events-none border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-muted)] opacity-60"
                         : "border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-fg)]"

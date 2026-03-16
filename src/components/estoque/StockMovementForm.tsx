@@ -52,59 +52,44 @@ export function StockMovementForm({
   }, [labLabel]);
 
   return (
-    <form action={action} className="mt-4 space-y-3">
+    <form action={action} className="mt-5 space-y-4">
       {returnTo ? <input type="hidden" name="return_to" value={returnTo} /> : null}
       {labId ? <input type="hidden" name="id_lab" value={labId} /> : null}
 
       {labId ? (
-        <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-4 py-3 text-sm text-[color:var(--tone-info-fg)]">
-          Laboratório da movimentação:{" "}
-          <strong className="font-semibold">{labLabel ?? `#${labId}`}</strong>
+        <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-4 py-3.5 text-sm text-[color:var(--tone-info-fg)]">
+          Laboratório: <strong className="font-semibold">{labLabel ?? `#${labId}`}</strong>
         </div>
       ) : (
-        <div className="space-y-1">
-          <FkAutocomplete
-            name="lab_search"
-            placeholder="Digite o laboratório (nome ou #ID)"
-            lookupEndpoint="/api/lookups/laboratorios"
-            onValueChange={setLabLookupValue}
-            required
-          />
-          <p className="px-1 text-xs text-[color:var(--color-muted)]">
-            Digite para filtrar e selecione uma sugestão.
-          </p>
-        </div>
-      )}
-
-      <div className="space-y-1">
         <FkAutocomplete
-          name="item_search"
-          placeholder={
-            selectedLabId
-              ? "Digite o item movimentável (nome ou #ID)"
-              : "Selecione um laboratório primeiro"
-          }
-          lookupEndpoint="/api/lookups/itens"
-          lookupParams={{
-            lab_id: selectedLabId ?? undefined,
-            only_movable: true,
-          }}
-          emptyMessage={
-            selectedLabId
-              ? "Nenhum item movimentável encontrado para este laboratório."
-              : "Selecione um laboratório para carregar os itens."
-          }
-          disabled={!selectedLabId}
+          name="lab_search"
+          placeholder="Digite o laboratório"
+          lookupEndpoint="/api/lookups/laboratorios"
+          onValueChange={setLabLookupValue}
           required
         />
-        <p className="px-1 text-xs text-[color:var(--color-muted)]">
-          {selectedLabId
-            ? "A lista já fica filtrada para o estoque do laboratório ativo."
-            : "O item só pode ser escolhido depois da definição do laboratório."}
-        </p>
-      </div>
+      )}
 
-      <div className="grid grid-cols-2 gap-3">
+      <FkAutocomplete
+        name="item_search"
+        placeholder={
+          selectedLabId ? "Digite o item" : "Selecione um laboratório primeiro"
+        }
+        lookupEndpoint="/api/lookups/itens"
+        lookupParams={{
+          lab_id: selectedLabId ?? undefined,
+          only_movable: true,
+        }}
+        emptyMessage={
+          selectedLabId
+            ? "Nenhum item encontrado para este laboratório."
+            : "Selecione um laboratório para carregar os itens."
+        }
+        disabled={!selectedLabId}
+        required
+      />
+
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <select
           name="tipo_movimentacao"
           className="h-11 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 text-sm shadow-sm"
@@ -135,35 +120,30 @@ export function StockMovementForm({
         required
       />
 
-      <div className="space-y-1">
-        <FkAutocomplete
-          name="id_aula"
-          placeholder={
-            selectedLabId
-              ? "Aula vinculada (opcional)"
-              : "Selecione um laboratório para filtrar as aulas"
-          }
-          lookupEndpoint="/api/lookups/aulas"
-          lookupParams={{ lab_id: selectedLabId ?? undefined }}
-          emptyMessage={
-            selectedLabId
-              ? "Nenhuma aula encontrada para este laboratório."
-              : "Defina o laboratório antes de buscar uma aula."
-          }
-          disabled={!selectedLabId}
-        />
-        <p className="px-1 text-xs text-[color:var(--color-muted)]">
-          A aula vinculada precisa pertencer ao mesmo laboratório da movimentação.
-        </p>
-      </div>
+      <FkAutocomplete
+        name="id_aula"
+        placeholder={
+          selectedLabId
+            ? "Aula vinculada (opcional)"
+            : "Selecione um laboratório para filtrar as aulas"
+        }
+        lookupEndpoint="/api/lookups/aulas"
+        lookupParams={{ lab_id: selectedLabId ?? undefined }}
+        emptyMessage={
+          selectedLabId
+            ? "Nenhuma aula encontrada para este laboratório."
+            : "Defina o laboratório antes de buscar uma aula."
+        }
+        disabled={!selectedLabId}
+      />
 
       <textarea
         name="observacao"
-        className="min-h-24 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm"
+        className="min-h-28 w-full rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm shadow-sm"
         placeholder="Observação (opcional)"
       />
 
-      <Button type="submit" variant="secondary" className={`w-full ${buttonClassName}`}>
+      <Button type="submit" variant="secondary" className={`h-11 w-full ${buttonClassName}`}>
         <Icons.check aria-hidden="true" className="h-5 w-5" />
         Registrar movimentação
       </Button>
