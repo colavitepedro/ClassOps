@@ -11,7 +11,7 @@ import {
 } from "@/lib/dashboard";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
-const listPath = "/dashboard/estoque/consulta";
+const listPath = "/dashboard/estoque";
 
 function revalidate() {
   revalidatePath("/dashboard");
@@ -21,7 +21,7 @@ function revalidate() {
 
 function resolveReturnTo(formData: FormData) {
   const raw = asOptionalString(formData.get("return_to"));
-  if (!raw || !raw.startsWith(listPath)) {
+  if (!raw || !raw.startsWith("/dashboard/estoque")) {
     return listPath;
   }
   return raw;

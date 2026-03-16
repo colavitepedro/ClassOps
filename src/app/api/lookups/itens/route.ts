@@ -6,8 +6,8 @@ import {
   parseLookupLimit,
   type LookupSuggestion,
 } from "@/lib/lookups";
-import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { runSupabaseRpc } from "@/lib/supabase/rpc";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 

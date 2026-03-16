@@ -16,6 +16,8 @@ interface StockAddViewProps {
     error?: string;
     message?: string;
   };
+  backHref?: string;
+  returnTo?: string;
 }
 
 const typeConfig: Record<
@@ -79,7 +81,12 @@ const typeConfig: Record<
 
 const orderedTypes: ItemType[] = ["A", "B", "C"];
 
-export function StockAddView({ itemType, feedback }: StockAddViewProps) {
+export function StockAddView({
+  itemType,
+  feedback,
+  backHref = "/dashboard/estoque",
+  returnTo,
+}: StockAddViewProps) {
   const config = typeConfig[itemType];
   const TypeIcon = Icons[config.icon];
 
@@ -88,7 +95,7 @@ export function StockAddView({ itemType, feedback }: StockAddViewProps) {
       <CrudPageHeader
         title={`Adicionar ${config.label}`}
         description="Cadastro isolado por categoria para reduzir erros e acelerar o fluxo operacional."
-        backHref="/dashboard/estoque"
+        backHref={backHref}
         backLabel="Voltar ao estoque"
       />
       <FeedbackBanner error={feedback?.error} message={feedback?.message} />
@@ -110,7 +117,7 @@ export function StockAddView({ itemType, feedback }: StockAddViewProps) {
           <CreateItemEstoqueForm
             action={createItemEstoque}
             lockedType={itemType}
-            returnTo={config.route}
+            returnTo={returnTo ?? config.route}
           />
         </Card>
 
@@ -169,14 +176,14 @@ export function StockAddView({ itemType, feedback }: StockAddViewProps) {
             </h3>
             <div className="mt-3 space-y-2 text-sm">
               <Link
-                href="/dashboard/estoque#movimentacao"
+                href={backHref}
                 className="flex items-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] px-3 py-2 text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
               >
                 <Icons.chart className="h-4 w-4" aria-hidden="true" />
                 Registrar movimentação
               </Link>
               <Link
-                href="/dashboard/estoque/consulta"
+                href={returnTo ?? backHref}
                 className="flex items-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] px-3 py-2 text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
               >
                 <Icons.search className="h-4 w-4" aria-hidden="true" />
@@ -189,4 +196,3 @@ export function StockAddView({ itemType, feedback }: StockAddViewProps) {
     </div>
   );
 }
-
