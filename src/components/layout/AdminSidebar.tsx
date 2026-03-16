@@ -27,7 +27,7 @@ const sectionDefs = [
     ],
   },
   {
-    title: "Estoque e Labs",
+    title: "Estoque e laboratórios",
     hrefs: ["/dashboard/estoque", "/dashboard/laboratorios"],
   },
   {
@@ -38,31 +38,41 @@ const sectionDefs = [
 ] as const;
 
 const stockSubItems = [
-  { key: "overview", label: "Painel de estoque", href: "/dashboard/estoque", icon: "box" },
-  { key: "consulta", label: "Consulta de estoque", href: "/dashboard/estoque/consulta", icon: "search" },
   {
-    key: "add-equip",
-    label: "Adicionar equipamento",
-    href: "/dashboard/estoque/adicionar/equipamento",
-    icon: "box",
+    key: "overview",
+    label: "Visão geral",
+    href: "/dashboard/estoque?tab=overview",
+    icon: "chart",
   },
   {
-    key: "add-reag",
-    label: "Adicionar reagente",
-    href: "/dashboard/estoque/adicionar/reagente",
-    icon: "flask",
+    key: "movements",
+    label: "Últimas movimentações",
+    href: "/dashboard/estoque?tab=movements",
+    icon: "filter",
   },
   {
-    key: "add-cons",
-    label: "Adicionar consumível",
+    key: "balances",
+    label: "Consultar saldos",
+    href: "/dashboard/estoque?tab=balances",
+    icon: "search",
+  },
+  {
+    key: "add-consumivel",
+    label: "Cadastrar consumível",
     href: "/dashboard/estoque/adicionar/consumivel",
     icon: "check",
   },
   {
-    key: "mov",
-    label: "Movimentações e filtros",
-    href: "/dashboard/estoque?mov_focus=1#movimentacao",
-    icon: "filter",
+    key: "add-reagente",
+    label: "Cadastrar reagente",
+    href: "/dashboard/estoque/adicionar/reagente",
+    icon: "flask",
+  },
+  {
+    key: "add-equipamento",
+    label: "Cadastrar equipamento",
+    href: "/dashboard/estoque/adicionar/equipamento",
+    icon: "box",
   },
 ] as const;
 
@@ -113,6 +123,7 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
     setStockOpen(isStockRoute);
   }, [isStockRoute]);
 
+  const stockTab = searchParams.get("tab");
   const movFocus = searchParams.get("mov_focus") === "1";
   const hasMovFilters = [
     "mov_q",
@@ -125,16 +136,16 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
   ].some((param) => searchParams.get(param)?.trim().length);
 
   let stockActiveKey: (typeof stockSubItems)[number]["key"] | null = null;
-  if (pathname.startsWith("/dashboard/estoque/consulta")) {
-    stockActiveKey = "consulta";
+  if (pathname.startsWith("/dashboard/estoque/consulta") || stockTab === "balances") {
+    stockActiveKey = "balances";
   } else if (pathname === "/dashboard/estoque/adicionar/equipamento") {
-    stockActiveKey = "add-equip";
+    stockActiveKey = "add-equipamento";
   } else if (pathname === "/dashboard/estoque/adicionar/reagente") {
-    stockActiveKey = "add-reag";
+    stockActiveKey = "add-reagente";
   } else if (pathname === "/dashboard/estoque/adicionar/consumivel") {
-    stockActiveKey = "add-cons";
-  } else if (pathname === "/dashboard/estoque" && (movFocus || hasMovFilters)) {
-    stockActiveKey = "mov";
+    stockActiveKey = "add-consumivel";
+  } else if (pathname === "/dashboard/estoque" && (stockTab === "movements" || movFocus || hasMovFilters)) {
+    stockActiveKey = "movements";
   } else if (pathname === "/dashboard/estoque") {
     stockActiveKey = "overview";
   }
@@ -146,7 +157,7 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
         "fixed inset-y-0 left-0 z-40 flex w-72 -translate-x-full flex-col border-r border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-5 py-6 shadow-[0_20px_50px_rgba(0,0,0,0.18)] transition-[transform,width,padding] duration-200 ease-out",
         "peer-checked/drawer:translate-x-0 lg:translate-x-0 lg:w-72 lg:px-6",
         "lg:peer-checked/collapse:w-20 lg:peer-checked/collapse:px-3",
-        "lg:peer-checked/collapse:[&_.sidebar-label]:hidden lg:peer-checked/collapse:[&_.sidebar-tag]:hidden lg:peer-checked/collapse:[&_.sidebar-brand-text]:hidden lg:peer-checked/collapse:[&_.sidebar-section-title]:hidden",
+        "lg:peer-checked/collapse:[&_.sidebar-label]:hidden lg:peer-checked/collapse:[&_.sidebar-brand-text]:hidden lg:peer-checked/collapse:[&_.sidebar-section-title]:hidden",
         "lg:peer-checked/collapse:[&_.sidebar-stock-sub]:hidden lg:peer-checked/collapse:[&_.sidebar-stock-arrow]:hidden",
         "lg:peer-checked/collapse:[&_.sidebar-nav-item]:justify-center lg:peer-checked/collapse:[&_.sidebar-nav-item]:px-3",
       )}
@@ -160,12 +171,12 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
 
       <nav
         aria-label="Navegação principal"
-        className="mt-8 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1"
+        className="mt-7 flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1"
       >
         {sections.map((section) => (
           <section
             key={section.title}
-            className="space-y-2 border-b border-[color:var(--color-border)]/60 pb-3 last:border-b-0"
+            className="space-y-2.5 border-b border-[color:var(--color-border)]/60 pb-4 last:border-b-0"
           >
             <p className="sidebar-section-title px-2 text-[10px] uppercase tracking-[0.24em] text-[color:var(--color-muted)]">
               {section.title}
@@ -176,23 +187,23 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
                 const active = isStockRoute;
 
                 return (
-                  <div key={item.href} className="space-y-2">
-                    <button
-                      type="button"
-                      title="Estoque"
-                      onClick={() => setStockOpen((current) => !current)}
-                      aria-expanded={stockOpen}
-                      className={cn(
-                        "sidebar-nav-item group flex w-full items-center justify-between rounded-[var(--radius-lg)] border px-4 py-3 text-sm font-medium transition",
-                        active
-                          ? "border-[color:var(--color-accent)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-accent)]"
-                          : "border-transparent text-[color:var(--color-fg)] hover:border-[color:var(--color-border)] hover:bg-[color:var(--color-surface-muted)]",
-                      )}
-                    >
-                      <div className="flex items-center gap-3">
+                  <div key={item.href} className="space-y-2.5">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href="/dashboard/estoque?tab=overview"
+                        onClick={closeMobileDrawer}
+                        title="Estoque"
+                        aria-current={active ? "page" : undefined}
+                        className={cn(
+                          "sidebar-nav-item group flex min-w-0 flex-1 items-center gap-3 rounded-[var(--radius-lg)] border px-4 py-3.5 text-sm font-medium transition",
+                          active
+                            ? "border-[color:var(--color-accent)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-accent)]"
+                            : "border-transparent text-[color:var(--color-fg)] hover:border-[color:var(--color-border)] hover:bg-[color:var(--color-surface-muted)]",
+                        )}
+                      >
                         <span
                           className={cn(
-                            "inline-flex h-9 w-9 items-center justify-center rounded-full border bg-[color:var(--color-surface)]",
+                            "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-[color:var(--color-surface)]",
                             active
                               ? "border-[color:var(--color-accent)]/40 text-[color:var(--color-accent)]"
                               : "border-[color:var(--color-border)] text-[color:var(--color-muted)] group-hover:text-[color:var(--color-fg)]",
@@ -200,26 +211,35 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
                         >
                           <Icons.box className="h-5 w-5" aria-hidden="true" />
                         </span>
-                        <span className="sidebar-label">Estoque</span>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <span className="sidebar-tag rounded-full border border-[color:var(--color-border)] px-2 py-0.5 text-[10px] uppercase tracking-[0.2em] text-[color:var(--color-muted)]">
-                          Stock
-                        </span>
+                        <span className="sidebar-label truncate">Estoque</span>
+                      </Link>
+                      <button
+                        type="button"
+                        title={stockOpen ? "Recolher atalhos de estoque" : "Expandir atalhos de estoque"}
+                        aria-label={stockOpen ? "Recolher atalhos de estoque" : "Expandir atalhos de estoque"}
+                        onClick={() => setStockOpen((current) => !current)}
+                        aria-expanded={stockOpen}
+                        className={cn(
+                          "sidebar-stock-arrow inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-lg)] border transition",
+                          active || stockOpen
+                            ? "border-[color:var(--color-accent)]/30 bg-[color:var(--color-surface-muted)] text-[color:var(--color-accent)]"
+                            : "border-[color:var(--color-border)] text-[color:var(--color-muted)] hover:bg-[color:var(--color-surface-muted)] hover:text-[color:var(--color-fg)]",
+                        )}
+                      >
                         <span
                           className={cn(
-                            "sidebar-stock-arrow text-sm text-[color:var(--color-muted)] transition",
+                            "text-sm transition",
                             stockOpen ? "rotate-90" : "",
                           )}
                           aria-hidden="true"
                         >
                           {">"}
                         </span>
-                      </div>
-                    </button>
+                      </button>
+                    </div>
 
                     {stockOpen ? (
-                      <div className="sidebar-stock-sub ml-4 space-y-1 border-l border-[color:var(--color-border)] pl-3">
+                      <div className="sidebar-stock-sub ml-5 space-y-1.5 border-l border-[color:var(--color-border)] pl-4">
                         {stockSubItems.map((subItem) => {
                           const subActive = stockActiveKey === subItem.key;
                           const SubIcon = Icons[subItem.icon];
@@ -230,14 +250,14 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
                               href={subItem.href}
                               onClick={closeMobileDrawer}
                               className={cn(
-                                "flex items-center gap-2 rounded-[var(--radius-lg)] border px-3 py-2 text-xs font-medium transition",
+                                "flex items-center gap-2.5 rounded-[var(--radius-lg)] border px-3.5 py-2.5 text-sm font-medium transition",
                                 subActive
                                   ? "border-[color:var(--color-accent)]/40 bg-[color:var(--color-surface-muted)] text-[color:var(--color-accent)]"
                                   : "border-transparent text-[color:var(--color-muted)] hover:border-[color:var(--color-border)] hover:bg-[color:var(--color-surface-muted)] hover:text-[color:var(--color-fg)]",
                               )}
                             >
-                              <SubIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                              {subItem.label}
+                              <SubIcon className="h-4 w-4" aria-hidden="true" />
+                              <span className="truncate">{subItem.label}</span>
                             </Link>
                           );
                         })}
@@ -258,28 +278,23 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
                   title={item.label}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "sidebar-nav-item group flex items-center justify-between rounded-[var(--radius-lg)] border px-4 py-3 text-sm font-medium transition",
+                    "sidebar-nav-item group flex items-center gap-3 rounded-[var(--radius-lg)] border px-4 py-3.5 text-sm font-medium transition",
                     active
                       ? "border-[color:var(--color-accent)] bg-[color:var(--color-surface-muted)] text-[color:var(--color-accent)]"
                       : "border-transparent text-[color:var(--color-fg)] hover:border-[color:var(--color-border)] hover:bg-[color:var(--color-surface-muted)]",
                   )}
                 >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={cn(
-                        "inline-flex h-9 w-9 items-center justify-center rounded-full border bg-[color:var(--color-surface)]",
-                        active
-                          ? "border-[color:var(--color-accent)]/40 text-[color:var(--color-accent)]"
-                          : "border-[color:var(--color-border)] text-[color:var(--color-muted)] group-hover:text-[color:var(--color-fg)]",
-                      )}
-                    >
-                      <Icon className="h-5 w-5" aria-hidden="true" />
-                    </span>
-                    <span className="sidebar-label">{item.label}</span>
-                  </div>
-                  <span className="sidebar-tag rounded-full border border-[color:var(--color-border)] px-2 py-0.5 text-[10px] uppercase tracking-[0.2em] text-[color:var(--color-muted)]">
-                    {item.tag}
+                  <span
+                    className={cn(
+                      "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-[color:var(--color-surface)]",
+                      active
+                        ? "border-[color:var(--color-accent)]/40 text-[color:var(--color-accent)]"
+                        : "border-[color:var(--color-border)] text-[color:var(--color-muted)] group-hover:text-[color:var(--color-fg)]",
+                    )}
+                  >
+                    <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
+                  <span className="sidebar-label truncate">{item.label}</span>
                 </Link>
               );
             })}
@@ -289,4 +304,3 @@ export function AdminSidebar({ isAdmin }: AdminSidebarProps) {
     </aside>
   );
 }
-
