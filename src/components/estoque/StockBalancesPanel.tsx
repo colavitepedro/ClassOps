@@ -36,8 +36,6 @@ interface StockBalancesPanelProps {
   zeroCount: number;
   currentHref: string;
   buttonClassName: string;
-  tecnicoId: number;
-  isAdmin: boolean;
   updateItemEstoqueQuick: (formData: FormData) => void | Promise<void>;
   quickAdjustStock: (formData: FormData) => void | Promise<void>;
   deleteItemEstoqueQuick: (formData: FormData) => void | Promise<void>;
@@ -73,8 +71,6 @@ export function StockBalancesPanel({
   zeroCount,
   currentHref,
   buttonClassName,
-  tecnicoId,
-  isAdmin,
   updateItemEstoqueQuick,
   quickAdjustStock,
   deleteItemEstoqueQuick,
@@ -218,8 +214,7 @@ export function StockBalancesPanel({
             {rows.map((row) => {
               const tipo = itemTypeTag(row.tipo_controle);
               const quantidade = Number(row.quantidade_atual ?? 0);
-              const canManageCatalog =
-                isAdmin || row.id_tec_criador === tecnicoId;
+              const canManageCatalog = true;
 
               return (
                 <article
@@ -288,6 +283,7 @@ export function StockBalancesPanel({
                           className="mt-3.5 space-y-3.5 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface-muted)] p-4"
                         >
                           <input type="hidden" name="id_item" value={row.id_item} />
+                          <input type="hidden" name="id_lab" value={row.id_lab ?? selectedLabId} />
                           <input type="hidden" name="return_to" value={currentHref} />
                           <Input
                             name="nome_item"
@@ -377,6 +373,7 @@ export function StockBalancesPanel({
                         tone="danger"
                       >
                         <input type="hidden" name="id_item" value={row.id_item} />
+                        <input type="hidden" name="id_lab" value={row.id_lab ?? selectedLabId} />
                         <input type="hidden" name="return_to" value={currentHref} />
                         <button className="min-h-10 rounded-full border border-[color:var(--color-danger)]/40 bg-[color:var(--color-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-danger)]">
                           Excluir item

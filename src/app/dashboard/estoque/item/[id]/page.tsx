@@ -40,6 +40,7 @@ type TipoControle = "A" | "B" | "C";
 
 interface ItemBase {
   id_item: number;
+  id_lab: number;
   id_tec_criador: number;
   nome_item: string;
   unidade_medida: string;
@@ -138,7 +139,7 @@ export default async function EstoqueItemDetailPage({
     supabase.from("laboratorio").select("id_lab, nome_lab, local_lab").order("nome_lab"),
     supabase
       .from("item_estoque")
-      .select("id_item, id_tec_criador, nome_item, unidade_medida, tipo_controle, criador:id_tec_criador(nome_tec)")
+      .select("id_item, id_lab, id_tec_criador, nome_item, unidade_medida, tipo_controle, criador:id_tec_criador(nome_tec)")
       .eq("id_item", idItem)
       .maybeSingle(),
     supabase
@@ -171,6 +172,7 @@ export default async function EstoqueItemDetailPage({
   const labsError = labsResult.error;
   const saldos = (saldosResult.data ?? []) as SaldoRow[];
   const fallbackLabId =
+    item.id_lab ??
     saldos.find((row) => row.estoque?.id_lab)?.estoque?.id_lab ??
     labs[0]?.id_lab ??
     null;
@@ -192,6 +194,11 @@ export default async function EstoqueItemDetailPage({
   }
 
   const selectedLabId = typeof requestedLab === "number" ? requestedLab : fallbackLabId;
+  if (selectedLabId !== item.id_lab) {
+    redirect(
+      `/dashboard/estoque/item/${idItem}?lab=${item.id_lab}${resolvedSearch.from ? `&from=${encodeURIComponent(resolvedSearch.from)}` : ""}`,
+    );
+  }
   const selectedLab = labs.find((lab) => lab.id_lab === selectedLabId) ?? null;
   const backHref = resolveBackHref(resolvedSearch.from, selectedLabId);
 
@@ -315,23 +322,9 @@ export default async function EstoqueItemDetailPage({
       />
 
       <Card className="p-5 sm:p-6">
-        <div className="flex flex-wrap items-center gap-2">
-          {labs.map((lab) => {
-            const active = lab.id_lab === selectedLabId;
-            return (
-              <Link
-                key={lab.id_lab}
-                href={`/dashboard/estoque/item/${idItem}?lab=${lab.id_lab}&from=${encodeURIComponent(backHref)}`}
-                className={`inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition ${
-                  active
-                    ? "border-[color:var(--color-accent)] bg-[color:var(--color-accent)]/10 text-[color:var(--color-accent)]"
-                    : "border-[color:var(--color-border)] bg-[color:var(--color-surface)] text-[color:var(--color-fg)] hover:bg-[color:var(--color-surface-muted)]"
-                }`}
-              >
-                {lab.nome_lab}
-              </Link>
-            );
-          })}
+        <div className="inline-flex items-center gap-2 rounded-full border border-[color:var(--color-accent)] bg-[color:var(--color-accent)]/10 px-4 py-2 text-sm font-semibold text-[color:var(--color-accent)]">
+          <Icons.flask aria-hidden="true" className="h-4 w-4" />
+          {selectedLab?.nome_lab ?? "Laboratório não definido"}
         </div>
         <p className="mt-3 text-sm text-[color:var(--color-muted)]">
           Detalhe isolado para o laboratório{" "}

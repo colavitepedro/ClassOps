@@ -35,19 +35,55 @@ function parsePositiveDecimal(value: FormDataEntryValue | null, field: string) {
   return parsed;
 }
 
-async function ensureItemAllowsStockMovement(
+async function ensureItemBelongsToLab(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   idItem: number,
+  idLab: number,
   path: string,
 ) {
   const { data, error } = await supabase
     .from("item_estoque")
-    .select("nome_item, tipo_controle")
+    .select("id_item, id_lab, nome_item")
+    .eq("id_item", idItem)
+    .maybeSingle();
+
+  if (error || !data) {
+    redirectWithFeedback(path, "error", "Item de estoque nÃ£o encontrado.");
+  }
+
+  if (data.id_lab !== idLab) {
+    redirectWithFeedback(
+      path,
+      "error",
+      `O item "${data.nome_item}" pertence a outro laboratÃ³rio e nÃ£o pode ser usado neste contexto.`,
+    );
+  }
+
+  return data;
+}
+
+async function ensureItemAllowsStockMovement(
+  supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
+  idItem: number,
+  idLab: number,
+  path: string,
+) {
+  const { data, error } = await supabase
+    .from("item_estoque")
+    .select("nome_item, tipo_controle, id_lab")
     .eq("id_item", idItem)
     .maybeSingle();
 
   if (error || !data) {
     redirectWithFeedback(path, "error", "Item de estoque não encontrado.");
+  }
+
+  if (data.id_lab !== idLab) {
+    redirectWithFeedback(
+      path,
+      "error",
+      `O item "${data.nome_item}" pertence a outro laboratório e não pode ser ajustado neste contexto.`,
+    );
   }
 
   if (data.tipo_controle === "A") {
@@ -64,8 +100,10 @@ export async function updateItemEstoqueQuick(formData: FormData) {
   const returnTo = resolveReturnTo(formData);
 
   let idItem = 0;
+  let idLab = 0;
   try {
     idItem = asPositiveInt(formData.get("id_item"), "item");
+    idLab = asPositiveInt(formData.get("id_lab"), "laboratÃ³rio");
   } catch (error) {
     redirectWithFeedback(
       returnTo,
@@ -86,6 +124,7 @@ export async function updateItemEstoqueQuick(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
+  await ensureItemBelongsToLab(supabase, idItem, idLab, returnTo);
   const { error } = await supabase
     .from("item_estoque")
     .update({
@@ -107,8 +146,10 @@ export async function deleteItemEstoqueQuick(formData: FormData) {
   const returnTo = resolveReturnTo(formData);
 
   let idItem = 0;
+  let idLab = 0;
   try {
     idItem = asPositiveInt(formData.get("id_item"), "item");
+    idLab = asPositiveInt(formData.get("id_lab"), "laboratÃ³rio");
   } catch (error) {
     redirectWithFeedback(
       returnTo,
@@ -118,6 +159,7 @@ export async function deleteItemEstoqueQuick(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
+  await ensureItemBelongsToLab(supabase, idItem, idLab, returnTo);
   const { data: item, error: itemError } = await supabase
     .from("item_estoque")
     .select("nome_item")
@@ -219,7 +261,7 @@ export async function quickAdjustStock(formData: FormData) {
     "Ajuste rápido pela tela de consulta de estoque.";
 
   const supabase = await createSupabaseServerClient();
-  await ensureItemAllowsStockMovement(supabase, idItem, returnTo);
+  await ensureItemAllowsStockMovement(supabase, idItem, idLab, returnTo);
 
   const { error } = await supabase.rpc("register_stock_movement", {
     p_id_lab: idLab,

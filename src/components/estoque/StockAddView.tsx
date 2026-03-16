@@ -12,6 +12,8 @@ type ItemType = "A" | "B" | "C";
 
 interface StockAddViewProps {
   itemType: ItemType;
+  labId: number;
+  labLabel?: string | null;
   feedback?: {
     error?: string;
     message?: string;
@@ -83,6 +85,8 @@ const orderedTypes: ItemType[] = ["A", "B", "C"];
 
 export function StockAddView({
   itemType,
+  labId,
+  labLabel,
   feedback,
   backHref = "/dashboard/estoque",
   returnTo,
@@ -117,6 +121,8 @@ export function StockAddView({
           <CreateItemEstoqueForm
             action={createItemEstoque}
             lockedType={itemType}
+            labId={labId}
+            labLabel={labLabel}
             returnTo={returnTo ?? config.route}
           />
         </Card>

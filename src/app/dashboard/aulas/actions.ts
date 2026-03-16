@@ -542,10 +542,24 @@ export async function saveAulaMateriais(formData: FormData) {
   }
 
   const supabase = await createSupabaseServerClient();
+  const { data: aula, error: aulaError } = await supabase
+    .from("aula")
+    .select("id_lab")
+    .eq("id_aula", idAula)
+    .maybeSingle();
+
+  if (aulaError || !aula) {
+    redirectWithFeedback(
+      redirectPath,
+      "error",
+      aulaError?.message ?? "Não foi possível identificar o laboratório da aula.",
+    );
+  }
+
   const itemIds = parsedRows.map((row) => row.id_item);
   const { data: items, error: itemError } = await supabase
     .from("item_estoque")
-    .select("id_item, nome_item, tipo_controle")
+    .select("id_item, nome_item, tipo_controle, id_lab")
     .in("id_item", itemIds);
 
   if (itemError || !items) {
@@ -564,6 +578,14 @@ export async function saveAulaMateriais(formData: FormData) {
         redirectPath,
         "error",
         `O item #${row.id_item} não foi encontrado.`,
+      );
+    }
+
+    if (item.id_lab !== aula.id_lab) {
+      redirectWithFeedback(
+        redirectPath,
+        "error",
+        `O item "${item.nome_item}" pertence a outro laboratório e não pode ser vinculado a esta aula.`,
       );
     }
 

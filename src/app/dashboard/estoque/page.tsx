@@ -245,6 +245,13 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
     undefined;
 
   const noLabsAvailable = labs.length === 0;
+  const createItemFallbackHref = buildStockHref({
+    tab: "overview",
+    lab: activeLab,
+    params: {
+      error: "Selecione um laboratório específico antes de cadastrar itens.",
+    },
+  });
 
   return (
     <div className="space-y-7">
@@ -284,21 +291,33 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
 
           <div className="grid gap-2.5 sm:grid-cols-3">
             <Link
-              href={`/dashboard/estoque/adicionar/consumivel${selectedLabId ? `?lab=${selectedLabId}` : ""}`}
+              href={
+                selectedLabId
+                  ? `/dashboard/estoque/adicionar/consumivel?lab=${selectedLabId}`
+                  : createItemFallbackHref
+              }
               className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-lg)] border px-4 py-3 text-sm font-semibold ${subtleBlueButtonClass}`}
             >
               <Icons.check className="h-4 w-4" aria-hidden="true" />
               Consumível
             </Link>
             <Link
-              href={`/dashboard/estoque/adicionar/reagente${selectedLabId ? `?lab=${selectedLabId}` : ""}`}
+              href={
+                selectedLabId
+                  ? `/dashboard/estoque/adicionar/reagente?lab=${selectedLabId}`
+                  : createItemFallbackHref
+              }
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm font-semibold text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
             >
               <Icons.flask className="h-4 w-4" aria-hidden="true" />
               Reagente
             </Link>
             <Link
-              href={`/dashboard/estoque/adicionar/equipamento${selectedLabId ? `?lab=${selectedLabId}` : ""}`}
+              href={
+                selectedLabId
+                  ? `/dashboard/estoque/adicionar/equipamento?lab=${selectedLabId}`
+                  : createItemFallbackHref
+              }
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-[var(--radius-lg)] border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-3 text-sm font-semibold text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
             >
               <Icons.box className="h-4 w-4" aria-hidden="true" />
@@ -406,8 +425,6 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
             zeroCount={balanceZeroCount}
             currentHref={balanceCurrentHref}
             buttonClassName={subtleBlueButtonClass}
-            tecnicoId={session.tecnico.id_tec}
-            isAdmin={isAdmin}
             updateItemEstoqueQuick={updateItemEstoqueQuick}
             quickAdjustStock={quickAdjustStock}
             deleteItemEstoqueQuick={deleteItemEstoqueQuick}

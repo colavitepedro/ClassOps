@@ -166,10 +166,26 @@ async function resolveLaboratorioIdFromForm(
 async function resolveItemIdFromForm(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   formData: FormData,
+  idLab: number,
 ) {
   const explicitId = parseOptionalId(formData.get("id_item"), "item");
   if (explicitId) {
-    return explicitId;
+    const { data, error } = await supabase
+      .from("item_estoque")
+      .select("id_item")
+      .eq("id_item", explicitId)
+      .eq("id_lab", idLab)
+      .maybeSingle();
+
+    if (error) {
+      throw new Error("Não foi possível validar o item informado.");
+    }
+
+    if (data) {
+      return data.id_item;
+    }
+
+    throw new Error("O item informado não pertence ao laboratório selecionado.");
   }
 
   const itemLookup = asOptionalString(formData.get("item_search"));
@@ -183,6 +199,7 @@ async function resolveItemIdFromForm(
       .from("item_estoque")
       .select("id_item")
       .eq("id_item", idFromToken)
+      .eq("id_lab", idLab)
       .maybeSingle();
 
     if (error) {
@@ -197,6 +214,7 @@ async function resolveItemIdFromForm(
   const { data: exactData, error: exactError } = await supabase
     .from("item_estoque")
     .select("id_item")
+    .eq("id_lab", idLab)
     .ilike("nome_item", itemLookup)
     .limit(2);
 
@@ -212,6 +230,7 @@ async function resolveItemIdFromForm(
   const { data: partialData, error: partialError } = await supabase
     .from("item_estoque")
     .select("id_item")
+    .eq("id_lab", idLab)
     .ilike("nome_item", `%${itemLookup}%`)
     .limit(2);
 
@@ -234,16 +253,25 @@ async function resolveItemIdFromForm(
 async function ensureItemAllowsStockMovement(
   supabase: Awaited<ReturnType<typeof createSupabaseServerClient>>,
   idItem: number,
+  idLab: number,
   path: string,
 ) {
   const { data, error } = await supabase
     .from("item_estoque")
-    .select("nome_item, tipo_controle")
+    .select("nome_item, tipo_controle, id_lab")
     .eq("id_item", idItem)
     .maybeSingle();
 
   if (error || !data) {
     redirectWithFeedback(path, "error", "Item de estoque não encontrado.");
+  }
+
+  if (data.id_lab !== idLab) {
+    redirectWithFeedback(
+      path,
+      "error",
+      `O item "${data.nome_item}" pertence a outro laboratório e não pode ser usado neste contexto.`,
+    );
   }
 
   if (data.tipo_controle === "A") {
@@ -296,7 +324,19 @@ export async function createItemEstoque(formData: FormData) {
   const descartavel = String(formData.get("descartavel") ?? "") === "on";
 
   const supabase = await createSupabaseServerClient();
+  let idLab = 0;
+  try {
+    idLab = await resolveLaboratorioIdFromForm(supabase, formData);
+  } catch (error) {
+    redirectWithFeedback(
+      returnTo,
+      "error",
+      error instanceof Error ? error.message : "Informe um laboratório válido.",
+    );
+  }
+
   const { error } = await supabase.rpc("create_item_estoque_full", {
+    p_id_lab: idLab,
     p_nome_item: nomeItem,
     p_unidade_medida: unidadeMedida,
     p_tipo_controle: tipoControle,
@@ -367,7 +407,7 @@ export async function registerMovimentacaoEstoque(formData: FormData) {
   let idItem = 0;
   try {
     idLab = await resolveLaboratorioIdFromForm(supabase, formData);
-    idItem = await resolveItemIdFromForm(supabase, formData);
+    idItem = await resolveItemIdFromForm(supabase, formData, idLab);
   } catch (error) {
     redirectWithFeedback(
       returnTo,
@@ -376,7 +416,7 @@ export async function registerMovimentacaoEstoque(formData: FormData) {
     );
   }
 
-  await ensureItemAllowsStockMovement(supabase, idItem, returnTo);
+  await ensureItemAllowsStockMovement(supabase, idItem, idLab, returnTo);
 
   const { error } = await supabase.rpc("register_stock_movement", {
     p_id_lab: idLab,

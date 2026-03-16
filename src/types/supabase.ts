@@ -202,6 +202,7 @@ export type Database = {
         Row: {
           data_compra: string | null
           fabricante: string | null
+          id_lab: number
           id_item: number
           modelo: string | null
           num_patrimonio: string
@@ -210,6 +211,7 @@ export type Database = {
         Insert: {
           data_compra?: string | null
           fabricante?: string | null
+          id_lab: number
           id_item: number
           modelo?: string | null
           num_patrimonio: string
@@ -218,12 +220,20 @@ export type Database = {
         Update: {
           data_compra?: string | null
           fabricante?: string | null
+          id_lab?: number
           id_item?: number
           modelo?: string | null
           num_patrimonio?: string
           status?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "equipamento_id_lab_fkey"
+            columns: ["id_lab"]
+            isOneToOne: false
+            referencedRelation: "laboratorio"
+            referencedColumns: ["id_lab"]
+          },
           {
             foreignKeyName: "equipamento_id_item_fkey"
             columns: ["id_item"]
@@ -333,6 +343,7 @@ export type Database = {
       }
       item_estoque: {
         Row: {
+          id_lab: number
           id_item: number
           id_tec_criador: number
           nome_item: string
@@ -340,6 +351,7 @@ export type Database = {
           unidade_medida: string
         }
         Insert: {
+          id_lab: number
           id_item?: number
           id_tec_criador?: number
           nome_item: string
@@ -347,6 +359,7 @@ export type Database = {
           unidade_medida: string
         }
         Update: {
+          id_lab?: number
           id_item?: number
           id_tec_criador?: number
           nome_item?: string
@@ -354,6 +367,13 @@ export type Database = {
           unidade_medida?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "item_estoque_id_lab_fkey"
+            columns: ["id_lab"]
+            isOneToOne: false
+            referencedRelation: "laboratorio"
+            referencedColumns: ["id_lab"]
+          },
           {
             foreignKeyName: "item_estoque_id_tec_criador_fkey"
             columns: ["id_tec_criador"]
@@ -810,6 +830,7 @@ export type Database = {
           p_descartavel?: boolean
           p_fabricante?: string
           p_forma_fisica?: string
+          p_id_lab: number
           p_modelo?: string
           p_ncm?: string
           p_nome_item: string

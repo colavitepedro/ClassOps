@@ -50,6 +50,8 @@ interface CreateItemEstoqueFormProps {
   action: (formData: FormData) => void | Promise<void>;
   initialType?: ItemType;
   lockedType?: ItemType;
+  labId: number;
+  labLabel?: string | null;
   returnTo?: string;
 }
 
@@ -57,6 +59,8 @@ export function CreateItemEstoqueForm({
   action,
   initialType = "A",
   lockedType,
+  labId,
+  labLabel,
   returnTo,
 }: CreateItemEstoqueFormProps) {
   const resolvedInitialType = lockedType ?? initialType;
@@ -84,7 +88,12 @@ export function CreateItemEstoqueForm({
   return (
     <form action={action} className="mt-4 space-y-4">
       <input type="hidden" name="tipo_controle" value={itemType} />
+      <input type="hidden" name="id_lab" value={labId} />
       {returnTo ? <input type="hidden" name="return_to" value={returnTo} /> : null}
+
+      <div className="rounded-[var(--radius-lg)] border border-[color:var(--tone-info-border)] bg-[color:var(--tone-info-bg)] px-4 py-3 text-sm text-[color:var(--tone-info-fg)]">
+        Laboratório vinculado: <strong className="font-semibold">{labLabel ?? `#${labId}`}</strong>
+      </div>
 
       {lockedType ? (
         <div className={cn("rounded-[var(--radius-lg)] border p-4", selectedCard.panelClass)}>
