@@ -884,6 +884,30 @@ export type Database = {
           saldo_total: number
         }[]
       }
+      get_estoque_overview: {
+        Args: {
+          p_alert_limit?: number
+          p_lab_id?: number
+          p_low_stock_threshold?: number
+          p_month_start?: string
+        }
+        Returns: {
+          alerta_tipo: string | null
+          id_item: number | null
+          id_lab: number | null
+          item_count: number
+          itens_criticos: number
+          itens_sem_saldo: number
+          labs_count: number
+          movimentacoes_mes: number
+          nome_item: string | null
+          nome_lab: string | null
+          quantidade_atual: number | null
+          saldo_total: number
+          tipo_controle: Database["public"]["Enums"]["tipo_controle_enum"] | null
+          unidade_medida: string | null
+        }[]
+      }
       is_active_tecnico: { Args: { p_user_id?: string }; Returns: boolean }
       is_admin: { Args: { p_user_id?: string }; Returns: boolean }
       list_aula_item_operacional: {
@@ -960,6 +984,7 @@ export type Database = {
           p_id_aula?: number
           p_item_id?: number
           p_lab_id?: number
+          p_origem?: string
           p_page?: number
           p_page_size?: number
           p_query?: string

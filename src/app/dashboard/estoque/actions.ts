@@ -324,6 +324,10 @@ export async function createItemEstoque(formData: FormData) {
 
 export async function registerMovimentacaoEstoque(formData: FormData) {
   await requireTecnico();
+  const returnTo = resolveReturnTo(
+    formData,
+    "/dashboard/estoque?tab=overview",
+  );
 
   let quantidade = 0;
   let tipoMovimentacao: "E" | "S" | "A" = "E";
@@ -333,7 +337,7 @@ export async function registerMovimentacaoEstoque(formData: FormData) {
     tipoMovimentacao = parseTipoMovimentacao(formData.get("tipo_movimentacao"));
   } catch (error) {
     redirectWithFeedback(
-      listPath,
+      returnTo,
       "error",
       error instanceof Error ? error.message : "Dados da movimentação inválidos.",
     );
@@ -342,7 +346,7 @@ export async function registerMovimentacaoEstoque(formData: FormData) {
   const direcaoAjusteRaw = parseOptionalDirection(formData.get("direcao_ajuste"));
   const direcaoAjuste = tipoMovimentacao === "A" ? direcaoAjusteRaw : null;
   if (tipoMovimentacao === "A" && !direcaoAjuste) {
-    redirectWithFeedback(listPath, "error", "Ajuste exige direção + ou -.");
+    redirectWithFeedback(returnTo, "error", "Ajuste exige direção + ou -.");
   }
 
   let idAula: number | null = null;
@@ -350,7 +354,7 @@ export async function registerMovimentacaoEstoque(formData: FormData) {
     idAula = parseOptionalId(formData.get("id_aula"), "aula");
   } catch (error) {
     redirectWithFeedback(
-      listPath,
+      returnTo,
       "error",
       error instanceof Error ? error.message : "Aula inválida.",
     );
@@ -366,13 +370,13 @@ export async function registerMovimentacaoEstoque(formData: FormData) {
     idItem = await resolveItemIdFromForm(supabase, formData);
   } catch (error) {
     redirectWithFeedback(
-      listPath,
+      returnTo,
       "error",
       error instanceof Error ? error.message : "Não foi possível identificar laboratório/item.",
     );
   }
 
-  await ensureItemAllowsStockMovement(supabase, idItem, listPath);
+  await ensureItemAllowsStockMovement(supabase, idItem, returnTo);
 
   const { error } = await supabase.rpc("register_stock_movement", {
     p_id_lab: idLab,
@@ -388,9 +392,9 @@ export async function registerMovimentacaoEstoque(formData: FormData) {
     const message = error.message.toLowerCase().includes("saldo insuficiente")
       ? "Movimentação não concluída: saldo insuficiente para saída/ajuste."
       : error.message;
-    redirectWithFeedback(listPath, "error", message);
+    redirectWithFeedback(returnTo, "error", message);
   }
 
   revalidate();
-  redirectWithFeedback(listPath, "message", "Movimentação registrada com sucesso.");
+  redirectWithFeedback(returnTo, "message", "Movimentação registrada com sucesso.");
 }
