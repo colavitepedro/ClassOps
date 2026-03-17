@@ -59,6 +59,26 @@ export type BalanceRow = {
   total_count: number;
 };
 
+export type PendingSyncRow = {
+  id_aula: number;
+  id_lab: number;
+  nome_lab: string;
+  data_aula: string;
+  inicio_aula: string;
+  nome_item: string;
+  unidade_medida: string;
+  qtd_pendente: number | string;
+  qtd_usada: number | string;
+  qtd_sincronizada: number | string;
+  id_turma: number | null;
+  codigo_turma: string | null;
+  ano: number | null;
+  semestre_letivo: number | null;
+  turno: string | null;
+  disciplina_nome: string | null;
+  total_count: number;
+};
+
 export type MovementTypeFilter = "all" | "E" | "S" | "A";
 export type MovementOriginFilter = "all" | "manual" | "aula_sync";
 export type BalanceTypeFilter = "all" | "A" | "B" | "C";

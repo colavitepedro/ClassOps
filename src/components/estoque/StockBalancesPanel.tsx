@@ -13,8 +13,10 @@ import {
   type BalanceRow,
   type BalanceStockFilter,
   type BalanceTypeFilter,
+  type PendingSyncRow,
 } from "@/lib/estoque-module";
 import { buildStockHref, type StockLabOption, type StockLabValue } from "@/lib/estoque";
+import { buildTurmaBaseLabel } from "@/lib/turma-label";
 
 type BalanceFilters = {
   term: string;
@@ -39,10 +41,35 @@ interface StockBalancesPanelProps {
   updateItemEstoqueQuick: (formData: FormData) => void | Promise<void>;
   quickAdjustStock: (formData: FormData) => void | Promise<void>;
   deleteItemEstoqueQuick: (formData: FormData) => void | Promise<void>;
+  pendingSyncRows: PendingSyncRow[];
+  pendingSyncTotalCount: number;
+  quickSyncAulaStock: (formData: FormData) => void | Promise<void>;
 }
 
 function detailHref(idItem: number, lab: number, from: string) {
   return `/dashboard/estoque/item/${idItem}?lab=${lab}&from=${encodeURIComponent(from)}`;
+}
+
+
+function pendingAulaHref(idAula: number, monthKey: string | null) {
+  return monthKey
+    ? `/dashboard/aulas/${idAula}?mes=${monthKey}`
+    : `/dashboard/aulas/${idAula}`;
+}
+
+function resolvePendingAulaLabel(row: PendingSyncRow) {
+  if (row.id_turma && row.codigo_turma) {
+    return buildTurmaBaseLabel({
+      codigo_turma: row.codigo_turma,
+      ano: row.ano,
+      semestre_letivo: row.semestre_letivo,
+      turno: row.turno,
+      disciplina: { nome: row.disciplina_nome },
+      turma_professor: null,
+    });
+  }
+
+  return `Aula #${row.id_aula}`;
 }
 
 function pageHref(lab: StockLabValue | null, page: number, filters: BalanceFilters) {
@@ -74,6 +101,9 @@ export function StockBalancesPanel({
   updateItemEstoqueQuick,
   quickAdjustStock,
   deleteItemEstoqueQuick,
+  pendingSyncRows,
+  pendingSyncTotalCount,
+  quickSyncAulaStock,
 }: StockBalancesPanelProps) {
   return (
     <section className="space-y-7">
@@ -198,6 +228,81 @@ export function StockBalancesPanel({
           emphasis="info"
         />
       </section>
+
+
+      <Card className="p-6 sm:p-7">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-[color:var(--color-fg)]">
+            Sincronizações pendentes de aulas
+          </h2>
+          <span className="text-sm text-[color:var(--color-muted)]">
+            {pendingSyncTotalCount} item(ns) aguardando baixa
+          </span>
+        </div>
+
+        {pendingSyncRows.length > 0 ? (
+          <div className="mt-6 space-y-4">
+            {pendingSyncRows.map((row) => {
+              const qtdPendente = Number(row.qtd_pendente ?? 0);
+              const monthKey = row.data_aula ? row.data_aula.slice(0, 7) : null;
+              const aulaHref = pendingAulaHref(row.id_aula, monthKey);
+
+              return (
+                <article
+                  key={`${row.id_aula}-${row.nome_item}`}
+                  className="rounded-[var(--radius-xl)] border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)]/30 p-5"
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1.5">
+                      <p className="text-sm font-semibold text-[color:var(--color-fg)]">
+                        {row.nome_item}
+                      </p>
+                      <p className="text-sm text-[color:var(--color-muted)]">
+                        {row.nome_lab} · {resolvePendingAulaLabel(row)}
+                      </p>
+                    </div>
+                    <span className="inline-flex rounded-full border border-[color:var(--tone-warning-border)] bg-[color:var(--tone-warning-bg)] px-3 py-1 text-xs font-semibold text-[color:var(--tone-warning-fg)]">
+                      Em espera
+                    </span>
+                  </div>
+
+                  <div className="mt-4 grid gap-2 text-sm text-[color:var(--color-fg)] sm:grid-cols-2">
+                    <p>
+                      Quantidade pendente: <strong>{formatNumber(Math.abs(qtdPendente))}</strong> {row.unidade_medida}
+                    </p>
+                    <p>
+                      Aula: <strong>{row.data_aula ? `${new Intl.DateTimeFormat("pt-BR").format(new Date(`${row.data_aula}T00:00:00`))} ${row.inicio_aula.slice(0, 5)}` : `#${row.id_aula}`}</strong>
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex flex-wrap gap-2.5">
+                    <form action={quickSyncAulaStock}>
+                      <input type="hidden" name="id_aula" value={row.id_aula} />
+                      <input type="hidden" name="return_to" value={currentHref} />
+                      <Button type="submit" variant="secondary" className={buttonClassName}>
+                        <Icons.check className="h-4 w-4" aria-hidden="true" />
+                        Sincronizar rápido
+                      </Button>
+                    </form>
+
+                    <Link
+                      href={aulaHref}
+                      className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[color:var(--color-border)] bg-[color:var(--color-surface)] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-[color:var(--color-fg)] transition hover:bg-[color:var(--color-surface-muted)]"
+                    >
+                      <Icons.eye className="h-4 w-4" aria-hidden="true" />
+                      Ir para aula
+                    </Link>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="mt-4 text-sm text-[color:var(--color-muted)]">
+            Não há sincronizações pendentes no laboratório atual.
+          </p>
+        )}
+      </Card>
 
       <Card className="p-6 sm:p-7">
         <div className="flex flex-wrap items-center justify-between gap-3">
