@@ -21,6 +21,7 @@ import {
   type BalanceRow,
   type MovementRow,
   type OverviewRow,
+  type PendingSyncRow,
 } from "@/lib/estoque-module";
 import {
   buildStockHref,
@@ -38,6 +39,7 @@ import { registerMovimentacaoEstoque } from "./actions";
 import {
   deleteItemEstoqueQuick,
   quickAdjustStock,
+  quickSyncAulaStock,
   updateItemEstoqueQuick,
 } from "./consulta/actions";
 
@@ -215,10 +217,25 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
         })
       : Promise.resolve(null);
 
-  const [overviewResult, movementsResult, balancesResult] = await Promise.all([
+  const pendingSyncPromise =
+    tab === "balances" && selectedLabId
+      ? supabase
+          .from("aula_item")
+          .select(
+            "id_aula,qtd_usada,qtd_sincronizada,item:item_estoque!inner(nome_item,unidade_medida),aula:aula!inner(id_aula,id_lab,data_aula,inicio_aula,turma:id_turma(id_turma,codigo_turma,ano,semestre_letivo,turno,disciplina:id_disciplina(nome)),laboratorio:id_lab(nome_lab))",
+          )
+          .gt("qtd_usada", 0)
+          .eq("aula.id_lab", selectedLabId)
+          .order("data_aula", { foreignTable: "aula", ascending: true })
+          .order("inicio_aula", { foreignTable: "aula", ascending: true })
+          .limit(12)
+      : Promise.resolve(null);
+
+  const [overviewResult, movementsResult, balancesResult, pendingSyncResult] = await Promise.all([
     overviewPromise,
     movementsPromise,
     balancesPromise,
+    pendingSyncPromise,
   ]);
 
   const overviewRows = overviewResult?.[0].data ?? [];
@@ -253,6 +270,39 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
     },
   });
 
+  const pendingSyncRows: PendingSyncRow[] = ((pendingSyncResult?.data as Array<Record<string, unknown>> | null) ?? [])
+    .map((row) => {
+      const qtdUsada = Number(row.qtd_usada ?? 0);
+      const qtdSincronizada = Number(row.qtd_sincronizada ?? 0);
+      const pendente = qtdUsada - qtdSincronizada;
+      const aula = (row.aula as Record<string, unknown> | null) ?? null;
+      const item = (row.item as Record<string, unknown> | null) ?? null;
+      const turma = (aula?.turma as Record<string, unknown> | null) ?? null;
+      const disciplina = (turma?.disciplina as Record<string, unknown> | null) ?? null;
+      const laboratorio = (aula?.laboratorio as Record<string, unknown> | null) ?? null;
+
+      return {
+        id_aula: Number(row.id_aula ?? 0),
+        id_lab: Number(aula?.id_lab ?? selectedLabId ?? 0),
+        nome_lab: String(laboratorio?.nome_lab ?? selectedLab?.nome_lab ?? "-"),
+        data_aula: String(aula?.data_aula ?? ""),
+        inicio_aula: String(aula?.inicio_aula ?? "00:00"),
+        nome_item: String(item?.nome_item ?? "Item"),
+        unidade_medida: String(item?.unidade_medida ?? "un"),
+        qtd_pendente: pendente,
+        qtd_usada: qtdUsada,
+        qtd_sincronizada: qtdSincronizada,
+        id_turma: turma?.id_turma ? Number(turma.id_turma) : null,
+        codigo_turma: turma?.codigo_turma ? String(turma.codigo_turma) : null,
+        ano: turma?.ano ? Number(turma.ano) : null,
+        semestre_letivo: turma?.semestre_letivo ? Number(turma.semestre_letivo) : null,
+        turno: turma?.turno ? String(turma.turno) : null,
+        disciplina_nome: disciplina?.nome ? String(disciplina.nome) : null,
+        total_count: 0,
+      } satisfies PendingSyncRow;
+    })
+    .filter((row) => Math.abs(Number(row.qtd_pendente ?? 0)) > 0.0001);
+
   const balanceRows = balancesResult?.data ?? [];
   const balanceTotalCount = balanceRows[0]?.total_count ?? 0;
   const balanceTotalPages = Math.max(1, Math.ceil(balanceTotalCount / 30));
@@ -283,6 +333,7 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
     overviewResult?.[1].error ??
     movementsResult?.error ??
     balancesResult?.error ??
+    pendingSyncResult?.error?.message ??
     undefined;
 
   return (
@@ -506,6 +557,9 @@ export default async function EstoquePage({ searchParams }: EstoquePageProps) {
             updateItemEstoqueQuick={updateItemEstoqueQuick}
             quickAdjustStock={quickAdjustStock}
             deleteItemEstoqueQuick={deleteItemEstoqueQuick}
+            pendingSyncRows={pendingSyncRows}
+            pendingSyncTotalCount={pendingSyncRows.length}
+            quickSyncAulaStock={quickSyncAulaStock}
           />
         )
       ) : null}

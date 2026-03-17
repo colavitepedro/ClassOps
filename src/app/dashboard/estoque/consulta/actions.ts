@@ -282,3 +282,34 @@ export async function quickAdjustStock(formData: FormData) {
   revalidate();
   redirectWithFeedback(returnTo, "message", "Ajuste registrado com sucesso.");
 }
+
+export async function quickSyncAulaStock(formData: FormData) {
+  await requireTecnico();
+  const returnTo = resolveReturnTo(formData);
+
+  let idAula = 0;
+  try {
+    idAula = asPositiveInt(formData.get("id_aula"), "aula");
+  } catch (error) {
+    redirectWithFeedback(
+      returnTo,
+      "error",
+      error instanceof Error ? error.message : "Aula inválida para sincronização.",
+    );
+  }
+
+  const supabase = await createSupabaseServerClient();
+  const { error } = await supabase.rpc("sync_aula_stock_usage", {
+    p_id_aula: idAula,
+  });
+
+  if (error) {
+    const message = error.message.toLowerCase().includes("saldo insuficiente")
+      ? "Sincronização não concluída: saldo insuficiente para aplicar o consumo desta aula."
+      : error.message;
+    redirectWithFeedback(returnTo, "error", message);
+  }
+
+  revalidate();
+  redirectWithFeedback(returnTo, "message", "Sincronização da aula concluída.");
+}
